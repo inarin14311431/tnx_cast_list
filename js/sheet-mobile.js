@@ -150,7 +150,11 @@ async function init() {
       if ($("#mobile-save")) $("#mobile-save").disabled = true;
       return;
     }
-    if (!context.character) throw new Error("編集可能なキャストが見つかりませんでした。");
+    if (!context.character) {
+      // The query succeeded but this user owns no such cast; DB and network errors reject above instead.
+      location.replace(`${SITE_BASE_PATH}cast.html?id=${encodeURIComponent(context.publicId)}&mobile=1`);
+      return;
+    }
     character = context.character;
     fillProfile();
     updateLinks();

@@ -67,6 +67,8 @@ const STRUCTURED_FIELDS = [
   ["skin", "#skin"], ["life_path_origin", "#life-path-origin"],
   ["life_path_experience", "#life-path-experience"], ["life_path_encounter", "#life-path-encounter"]
 ];
+// loadSheetBundle throws this when the query succeeded but no cast matched the owner; DB and network errors keep their own message.
+const CAST_NOT_OWNED_MESSAGE = "キャストを読み込めませんでした。";
 const OUTFIT_CATEGORIES = new Set(["weapon", "armor", "cyberware", "tron", "vehicle", "residence", "other"]);
 
 let user;
@@ -300,8 +302,20 @@ function createNew() {
 async function loadCharacter(publicId) {
   loading = true;
   saveCoordinator.markLoading("読込中…");
+  let bundle;
+  let loadError = null;
   try {
-    const bundle = await loadSheetBundle({ publicId, ownerId: user.id });
+    bundle = await loadSheetBundle({ publicId, ownerId: user.id });
+  } catch (error) {
+    if (error?.message === CAST_NOT_OWNED_MESSAGE) {
+      // Stay in the loading state (overlay up, nothing dirty) until the browser leaves this page.
+      location.replace(`./cast.html?id=${encodeURIComponent(publicId)}`);
+      return;
+    }
+    loadError = error;
+  }
+  try {
+    if (loadError) throw loadError;
     publishSheetCharacterLoaded(bundle);
     character = bundle.character; fillCharacter(character);
     skills = bundle.skills.map(skill => normalizeLoadedSkill(skill, {
