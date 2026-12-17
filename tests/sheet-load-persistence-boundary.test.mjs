@@ -62,3 +62,18 @@ test("classic sheet routes loaded records through the DOM-free normalization bou
   assert.doesNotMatch(sheetSource, /function normalizeSkill\s*\(/);
   assert.doesNotMatch(sheetSource, /function normalizeOutfit\s*\(/);
 });
+
+test("classic sheet replaces itself with the view page only when no owned cast was found", () => {
+  const message = sheetSource.match(/const CAST_NOT_OWNED_MESSAGE = "([^"]+)"/)?.[1];
+  assert.ok(message);
+  assert.ok(loadSource.includes(`if (!data) throw new Error("${message}")`), "sheet.js and loadSheetBundle must agree on the not-found message");
+  assert.match(sheetSource, /if \(error\?\.message === CAST_NOT_OWNED_MESSAGE\) \{[^}]*location\.replace\(`\.\/cast\.html\?id=\$\{encodeURIComponent\(publicId\)\}`\);\s*return;/);
+  assert.match(sheetSource, /if \(loadError\) throw loadError;/);
+});
+
+test("mobile sheet replaces itself with the mobile view page when no owned cast was found", async () => {
+  const mobile = await readFile(new URL("../js/sheet-mobile.js", import.meta.url), "utf8");
+  const runtime = await readFile(new URL("../js/sheet-mobile-runtime.js", import.meta.url), "utf8");
+  assert.match(mobile, /if \(!context\.character\) \{[^}]*location\.replace\(`\$\{SITE_BASE_PATH\}cast\.html\?id=\$\{encodeURIComponent\(context\.publicId\)\}&mobile=1`\);\s*return;/);
+  assert.match(runtime, /if \(error\) throw error;\s*return \{ user, character: data \|\| null, publicId \}/);
+});
