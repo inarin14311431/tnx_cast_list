@@ -20,6 +20,23 @@ export function normalizeSerial(value) {
   return String(value || "").normalize("NFKC").trim().toUpperCase();
 }
 
+// A registered cast the act's owner has no participant row for (someone else's cast, or every cast of an act run as RL) is found
+// by its serial among the public casts, then among the owner's own private ones. null for a manual card or a cast out of reach.
+export function findArchiveCast(serial, { publicCharacters = [], ownPrivateCharacters = [] } = {}, isTaken = () => false) {
+  if (!isArchiveSerial(serial)) return null;
+  const wanted = normalizeSerial(serial);
+  for (const [source, library] of [["public", publicCharacters], ["private", ownPrivateCharacters]]) {
+    const character = library.find(item => !isTaken(item?.id) && normalizeSerial(obfuscatePublicId(item?.public_id)) === wanted);
+    if (character) return { source, character };
+  }
+  return null;
+}
+
+// True for the serial of a registered cast (a manual card has "ScanFailed", old data "PRIVATE" or nothing).
+export function isArchiveSerial(serial) {
+  return !NON_ARCHIVE_SERIALS.has(normalizeSerial(serial));
+}
+
 export function planShowcaseRestore(casts = [], participants = []) {
   const ordered = [...participants].sort((a, b) => orderOf(a) - orderOf(b));
   const used = new Set();

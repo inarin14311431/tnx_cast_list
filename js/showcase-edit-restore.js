@@ -1,9 +1,9 @@
 import { supabase } from "./supabase-client.js";
 import { requireAuth } from "./auth-state.js?v=a766246e";
 import { escapeHtml, escapeAttribute } from "./dom-escape.js?v=46402d5f";
-import { planShowcaseRestore } from "./showcase-restore-matching.js?v=80d34654";
+import { planShowcaseRestore, findArchiveCast, isArchiveSerial } from "./showcase-restore-matching.js?v=4499fe96";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
-import { splitSavedFullName } from "./showcase-copy-source.js?v=fcd12065";
+import { splitSavedFullName } from "./showcase-copy-source.js?v=8c89fbcc";
 import { splitReading } from "./act-poster-layout.js?v=683febc8";
 import { formatCustomScenesField } from "./showcase-custom-scenes.js?v=f44d3626";
 import { formatSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
@@ -24,6 +24,7 @@ const elements = {
   backgroundFile: document.querySelector("#background-file"),
   publicGrid: document.querySelector("#public-cast-grid"),
   libraryStatus: document.querySelector("#library-status"),
+  privateStatus: document.querySelector("#private-library-status"),
   selectedCasts: document.querySelector("#selected-casts"),
   manualAddButton: document.querySelector("#add-manual-cast")
 };
@@ -150,7 +151,7 @@ async function restoreOwnedShowcase(slug) {
 
     setRestoreStatus(
       fallbackCount
-        ? `アクト紹介を復元しました。${fallbackCount}名は現在の公開キャスト一覧に見つからないため手動枠として復元しています。内容を確認して再生成してください。`
+        ? `アクト紹介を復元しました。${fallbackCount}名は公開キャストにも自分の非公開キャストにも見つからないため手動枠として復元しています。内容を確認して再生成してください。`
         : `アクト紹介を復元しました。${casts.length}名の出演枠と保存済み情報を編集できます。`,
       fallbackCount ? "error" : "success"
     );
@@ -199,12 +200,14 @@ async function restoreCasts(casts, participants) {
       }
     }
 
+    if (!row) row = await selectArchiveRow(savedCast.serial);
+
     if (!row) {
       const previousCount = selectedRowCount();
       // "手動で追加" opens a form now; restoring asks the generator for an empty manual row and fills it below.
       document.dispatchEvent(new CustomEvent("tnx:showcase-add-manual-cast"));
       row = await waitFor(() => findRowByIndex(previousCount), 1200);
-      if (participant) fallbackCount += 1;
+      if (participant || isArchiveSerial(savedCast.serial)) fallbackCount += 1;
       if (row) fillManualIdentity(row, savedCast);
     }
 
@@ -215,6 +218,17 @@ async function restoreCasts(casts, participants) {
   }
 
   return fallbackCount;
+}
+
+// Picks the registered cast of a saved card from the generator's libraries. null when it is not there.
+async function selectArchiveRow(serial) {
+  const libraries = { publicCharacters: [], ownPrivateCharacters: [] };
+  document.dispatchEvent(new CustomEvent("tnx:showcase-library-request", { detail: libraries }));
+  const match = findArchiveCast(serial, libraries, id => Boolean(findSelectedRow(id)));
+  if (!match) return null;
+  const detail = { source: match.source, characterId: match.character.id, selected: false };
+  document.dispatchEvent(new CustomEvent("tnx:showcase-select-archive-cast", { detail }));
+  return detail.selected ? waitFor(() => findSelectedRow(match.character.id), 1800) : null;
 }
 
 export function fillCastNumber(row, slot, index) {
@@ -327,10 +341,11 @@ function dispatchInput(field) {
 }
 
 export async function waitForGeneratorLibrary() {
-  await waitFor(() => {
-    const text = String(elements.libraryStatus?.textContent || "");
-    return text && !text.includes("読み込み中");
-  }, 12000);
+  const loaded = node => {
+    const text = String(node?.textContent || "");
+    return Boolean(text) && !text.includes("読み込み中");
+  };
+  await waitFor(() => loaded(elements.libraryStatus) && (!elements.privateStatus || loaded(elements.privateStatus)), 12000);
 }
 
 export function waitFor(predicate, timeoutMs) {
