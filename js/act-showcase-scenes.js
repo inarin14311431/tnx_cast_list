@@ -11,6 +11,9 @@
 export const SCENE_FRAMES = Object.freeze(["loading", "title", "trailer", "handout-assign", "ready", "finale"]);
 
 export const DEFAULT_SCENE_PATTERN = "a";
+// The free layout stored with the showcase (showcase_data.customScenes, section 8). Every frame can play it, but it is not one of
+// the preset patterns the generator offers; a showcase whose layout cannot be used plays "a" (js/act-showcase-custom.js).
+export const CUSTOM_PATTERN = "custom";
 
 // The patterns each frame can actually play, in order; "a" (the presentation every showcase had before compositions) first.
 // A frame gains "b" / "c" here when its pattern is added, and until then a composition that names them plays "a".
@@ -22,12 +25,12 @@ export const DEFAULT_SCENE_PATTERN = "a";
 //   ready    b = the centred portraits (js/act-showcase-ready-b.js, css-next/pages/act-showcase-patterns.css)
 //   finale   b = the key visual: the casts side by side under the act name, then credits, trailer, cast cards, guests (js/act-showcase-finale-b.js, css-next/pages/act-showcase-patterns.css)
 const PLAYABLE_PATTERNS = {
-  loading: [DEFAULT_SCENE_PATTERN, "b"],
-  title: [DEFAULT_SCENE_PATTERN, "b", "c"],
-  trailer: [DEFAULT_SCENE_PATTERN, "b"],
-  "handout-assign": [DEFAULT_SCENE_PATTERN, "b"],
-  ready: [DEFAULT_SCENE_PATTERN, "b"],
-  finale: [DEFAULT_SCENE_PATTERN, "b"]
+  loading: [DEFAULT_SCENE_PATTERN, "b", CUSTOM_PATTERN],
+  title: [DEFAULT_SCENE_PATTERN, "b", "c", CUSTOM_PATTERN],
+  trailer: [DEFAULT_SCENE_PATTERN, "b", CUSTOM_PATTERN],
+  "handout-assign": [DEFAULT_SCENE_PATTERN, "b", CUSTOM_PATTERN],
+  ready: [DEFAULT_SCENE_PATTERN, "b", CUSTOM_PATTERN],
+  finale: [DEFAULT_SCENE_PATTERN, "b", CUSTOM_PATTERN]
 };
 export const SCENE_PATTERNS = Object.freeze(Object.fromEntries(
   SCENE_FRAMES.map(frame => [frame, Object.freeze([...PLAYABLE_PATTERNS[frame]])])

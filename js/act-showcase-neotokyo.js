@@ -1,7 +1,7 @@
 import { parseStyleLabel } from "./act-showcase-style-label.js?v=8a1b88dd";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
 import { keepCaretVisible } from "./act-showcase-caret.js?v=84d1801d";
-import { DEFAULT_SCENE_PATTERN, playWithFallback } from "./act-showcase-scenes.js?v=ac403d62";
+import { DEFAULT_SCENE_PATTERN, playWithFallback } from "./act-showcase-scenes.js?v=a4f64116";
 import { createTrailerScreenB } from "./act-showcase-trailer-b.js?v=dc9ea1dc";
 import { createTitleScreenB } from "./act-showcase-title-b.js?v=6f05db48";
 import { createTitleScreenC } from "./act-showcase-title-c.js?v=9ee52bf2";
@@ -72,18 +72,18 @@ export async function runNeoTokyoIntro({ intro, model }) {
 // the progress bar; handout-assign repeats for every PC and spreads its progress over span, from the value at the
 // start of a PC to +5 (searching) and +10 (assigned).
 export const INTRO_SCENES = Object.freeze([
-  Object.freeze({ frame: "loading", step: "01", progress: 5, patterns: Object.freeze({ a: showOpening, b: showOpeningB }) }),
-  Object.freeze({ frame: "title", step: "02", progress: 18, patterns: Object.freeze({ a: showActTitle, b: showActTitleB, c: showActTitleC }) }),
-  Object.freeze({ frame: "trailer", step: "03", progress: 30, patterns: Object.freeze({ a: showTrailer, b: showTrailerB }) }),
+  Object.freeze({ frame: "loading", step: "01", progress: 5, patterns: Object.freeze({ a: showOpening, b: showOpeningB, custom: showOpeningCustom }) }),
+  Object.freeze({ frame: "title", step: "02", progress: 18, patterns: Object.freeze({ a: showActTitle, b: showActTitleB, c: showActTitleC, custom: showActTitleCustom }) }),
+  Object.freeze({ frame: "trailer", step: "03", progress: 30, patterns: Object.freeze({ a: showTrailer, b: showTrailerB, custom: showTrailerCustom }) }),
   Object.freeze({
     frame: "handout-assign",
     step: "04",
     assignStep: "05",
     progress: 34,
     span: 50,
-    patterns: Object.freeze({ a: showHandoutsAndAssigns, b: showHandoutAssignsB })
+    patterns: Object.freeze({ a: showHandoutsAndAssigns, b: showHandoutAssignsB, custom: showHandoutAssignsCustom })
   }),
-  Object.freeze({ frame: "ready", step: "06", progress: 100, patterns: Object.freeze({ a: showSummary, b: showReadyB }) })
+  Object.freeze({ frame: "ready", step: "06", progress: 100, patterns: Object.freeze({ a: showSummary, b: showReadyB, custom: showReadyCustom }) })
 ]);
 
 async function showHandoutsAndAssigns(state, model, scene) {
@@ -1043,4 +1043,55 @@ function textNode(tag, className, value) {
 
 function clean(value) {
   return String(value ?? "").trim();
+}
+
+// ---- The custom pattern (js/act-showcase-custom.js, model.custom): each frame is one free layout. The buttons, labels and
+// progress are those of pattern A; the frames that A leaves by itself (loading) do so here too.
+const CUSTOM_LOADING_MS = 2900;
+const CUSTOM_HOLD_MS = 1200;
+
+async function showCustomScreen(state, model, scene, { pcIndex, progress, label }) {
+  const { view, play, duration } = model.custom.createView(scene.frame, model, { pcIndex, className: "neotokyo-sequence__screen" });
+  setProgress(state, progress, label);
+  await swapScreen(state, view, { waitForFonts: true });
+  if (!state.finished) play({ reducedMotion: prefersReducedMotion() || document.body.classList.contains("showcase-neotokyo-reduced") });
+  return duration;
+}
+
+async function showOpeningCustom(state, model, scene) {
+  const duration = await showCustomScreen(state, model, scene, { progress: scene.progress, label: "ACT FILE ACCESS" });
+  await wait(state, Math.max(CUSTOM_LOADING_MS, duration + CUSTOM_HOLD_MS));
+}
+
+async function showActTitleCustom(state, model, scene) {
+  await showCustomScreen(state, model, scene, { progress: scene.progress, label: "TITLE & CREDITS" });
+  await waitForAdvance(state, "NEXT // ACT TRAILER");
+}
+
+async function showTrailerCustom(state, model, scene) {
+  await showCustomScreen(state, model, scene, { progress: scene.progress, label: "ACT TRAILER" });
+  await waitForAdvance(state, "NEXT // HANDOUT 01");
+}
+
+// One layout for the handout and the assignment, repeated for every PC.
+async function showHandoutAssignsCustom(state, model, scene) {
+  for (let index = 0; index < model.casts.length; index += 1) {
+    const pcNumber = castNumberFromSlot(model.casts[index]?.slot, index);
+    const next = model.casts[index + 1];
+    await showCustomScreen(state, model, scene, {
+      pcIndex: index,
+      progress: scene.progress + Math.round((index / Math.max(model.casts.length, 1)) * scene.span),
+      label: `HANDOUT ${String(pcNumber).padStart(2, "0")}`
+    });
+    if (state.finished) return;
+    await waitForAdvance(state, next
+      ? `NEXT // HANDOUT ${String(castNumberFromSlot(next?.slot, index + 1)).padStart(2, "0")}`
+      : "NEXT // ACT SUMMARY");
+    if (state.finished) return;
+  }
+}
+
+async function showReadyCustom(state, model, scene) {
+  await showCustomScreen(state, model, scene, { progress: scene.progress, label: "ACT READY" });
+  await waitForAdvance(state, "OPEN FULL SHOWCASE");
 }

@@ -68,7 +68,8 @@ const expectedSources = [
   "act-showcase-pattern-assign-b.css",
   "act-showcase-pattern-finale-b.css",
   "act-showcase-pattern-loading-b.css",
-  "act-showcase-pattern-title-c.css"
+  "act-showcase-pattern-title-c.css",
+  "act-showcase-pattern-custom.css"
 ];
 const bundleText = await Promise.all(expectedStyles.map(name => read("css-next/pages/" + name)));
 const bundleSources = expectedStyles.flatMap((bundle, index) => {

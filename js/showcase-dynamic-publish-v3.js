@@ -2,7 +2,8 @@ import { supabase } from "./supabase-client.js";
 import { withRequestTimeout } from "./async-timeout.js?v=526a0b5a";
 import { resolveCastNumber } from "./showcase-cast-number.js?v=944a948e";
 import { syncActCastOrders } from "./showcase-cast-order-sync.js?v=e989578b";
-import { parseSceneSelectionField } from "./act-showcase-scenes.js?v=ac403d62";
+import { parseCustomScenesField } from "./showcase-custom-scenes.js?v=f44d3626";
+import { parseSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 
 const preview = document.querySelector("#showcase-preview");
 const status = document.querySelector("#generator-status");
@@ -10,6 +11,7 @@ const slugField = document.querySelector("#publish-slug");
 const actNameField = document.querySelector("#act-name");
 const showcaseThemeField = document.querySelector("#showcase-theme");
 const showcaseScenesField = document.querySelector("#showcase-scenes");
+const showcaseCustomScenesField = document.querySelector("#showcase-custom-scenes");
 const rulerField = document.querySelector("#ruler-name");
 const scenarioWriterField = document.querySelector("#scenario-writer-name");
 const selectedCastsRoot = document.querySelector("#selected-casts");
@@ -82,6 +84,9 @@ async function publishDynamicShowcase(button, mode) {
     // modes; with every frame "a" there is no scenes key, as for a showcase published before compositions existed.
     const scenes = parseSceneSelectionField(showcaseScenesField?.value);
     if (Object.keys(scenes).length) showcaseData.scenes = scenes;
+    // The custom layouts go along as stored, also those of frames that play another pattern now.
+    const customScenes = parseCustomScenesField(showcaseCustomScenesField?.value);
+    if (Object.keys(customScenes).length) showcaseData.customScenes = customScenes;
 
     const payloadBytes = getJsonByteLength(showcaseData);
     if (payloadBytes > MAX_SHOWCASE_BYTES) {
