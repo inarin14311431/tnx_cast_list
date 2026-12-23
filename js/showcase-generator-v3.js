@@ -859,7 +859,8 @@ async function registerHistoryOnly() {
     const participantIds = selectedCasts
       .filter(item => !item.manual && item.character.id)
       .map(item => item.character.id);
-    if (!participantIds.length) throw new Error("履歴へ登録するには、公開または自分の非公開キャストを1名以上選択してください。");
+    const asRuler = Boolean(document.querySelector("#ruler-participation")?.checked);
+    if (!participantIds.length && !asRuler) throw new Error("履歴へ登録するには、公開または自分の非公開キャストを1名以上選択してください。RLの場合は「RLとして参加」にチェックしてください。");
     const duplicateNumber = findDuplicateCastNumber(selectedCasts.map(item => item.castNo));
     if (duplicateNumber) throw new Error(`CAST No ${String(duplicateNumber).padStart(2, "0")} が重複しています。番号を変更してください。`);
 
@@ -876,7 +877,8 @@ async function registerHistoryOnly() {
       p_slug: slug,
       p_act_name: title,
       p_ruler_name: elements.rulerName?.value.trim() || "",
-      p_participant_ids: [...new Set(participantIds)]
+      p_participant_ids: [...new Set(participantIds)],
+      ...(asRuler ? { p_as_ruler: true } : {})
     });
     if (error) throw new Error(translateHistoryError(error));
     if (!actId) throw new Error("登録したアクト履歴を確認できませんでした。");
@@ -891,7 +893,7 @@ async function registerHistoryOnly() {
     const privateNote = privateCount ? ` 非公開キャスト${privateCount}名を含みます。` : "";
     const manualNote = manualCount ? ` 手動追加キャスト${manualCount}名は履歴対象外です。` : "";
     const castOrderNote = castOrderSync.ok ? "" : " 履歴のCAST No.と参加枠は更新できませんでした。";
-    setGeneratorStatus(`GitHub Pagesへ公開せず、参加アクト履歴へ登録しました。${privateNote}${manualNote}${castOrderNote}`, "success");
+    setGeneratorStatus(`GitHub Pagesへ公開せず、参加アクト履歴へ登録しました。${asRuler ? " RLとして1件登録しました。" : ""}${privateNote}${manualNote}${castOrderNote}`, "success");
   } catch (error) {
     console.error(error);
     setGeneratorStatus(error?.message || "参加アクト履歴の登録に失敗しました。", "error");

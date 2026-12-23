@@ -137,6 +137,8 @@ async function restoreOwnedShowcase(slug) {
     document.dispatchEvent(new CustomEvent("tnx:showcase-restore-start"));
     await clearSelections();
     restoreBasicFields(data, showcase, slug);
+    const ruler = document.querySelector("#ruler-participation");
+    if (ruler) ruler.checked = data?.rulerParticipation === true;
     const fallbackCount = await restoreCasts(casts, participants);
 
     // The publish column learns that this act is already published (its buttons read "update and republish").

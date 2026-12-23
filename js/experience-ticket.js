@@ -47,6 +47,8 @@ function readTicketData(record) {
     || record.closest(".act-character-group")?.querySelector(".act-character-toggle__name")?.textContent
   ) || "—";
   const id = String(record.dataset.participationId || "0").replace(/[^0-9A-Za-z_-]/g, "");
+  // an RL record is identified by the act's uuid; its start is enough for a printed number
+  const number = id.startsWith("rl-") ? `RL-${id.slice(3, 11)}` : id.padStart(6, "0");
   return {
     title,
     date: formatTicketDate(rawDate),
@@ -54,7 +56,7 @@ function readTicketData(record) {
     ruler,
     experience,
     character,
-    serial: `EXP-${id.padStart(6, "0")}`
+    serial: `EXP-${number}`
   };
 }
 
@@ -189,7 +191,7 @@ function drawTicketCanvas(ctx, data, width, height) {
   ctx.font = "700 24px Georgia, serif";
   ctx.fillText("E X P", 86, 300);
   ctx.textAlign = "right";
-  drawFitText(ctx, data.experience, width - 120, 305, 620, 170, 94, "serif", "900", "right");
+  drawFitText(ctx, data.experience, width - 120, 308, 620, 170, 94, "serif", "900", "right", "normal", 308 - 178 - 12);
   ctx.font = "900 52px serif";
   ctx.fillText("点", width - 55, 304);
   ctx.textAlign = "left";
@@ -230,7 +232,7 @@ function label(ctx, ja, en, x, y) {
   ctx.fillText(en, x + offset, y);
 }
 
-function drawFitText(ctx, text, x, y, maxWidth, startSize, minSize, family, weight = "900", align = "left", style = "normal") {
+function drawFitText(ctx, text, x, y, maxWidth, startSize, minSize, family, weight = "900", align = "left", style = "normal", maxAscent = Infinity) {
   let size = startSize;
   ctx.textAlign = align;
   do {
@@ -238,6 +240,9 @@ function drawFitText(ctx, text, x, y, maxWidth, startSize, minSize, family, weig
     if (ctx.measureText(String(text)).width <= maxWidth || size <= minSize) break;
     size -= 2;
   } while (size > minSize);
+  // how far the glyphs reach above the baseline depends on the device's font
+  const ascent = ctx.measureText(String(text)).actualBoundingBoxAscent;
+  if (ascent > maxAscent) ctx.font = `${style} ${weight} ${Math.floor(size * maxAscent / ascent)}px ${family}`;
   ctx.fillText(String(text), x, y);
 }
 

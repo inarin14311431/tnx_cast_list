@@ -83,7 +83,8 @@ async function loadAll() {
   populateCastOptions();
   populateSpendingCharacterOptions();
 
-  if (!state.characters.length) {
+  const rulerRows = await loadRulerRecords();
+  if (!state.characters.length && !rulerRows.length) {
     state.participations = [];
     state.spending = [];
     renderAll();
@@ -92,7 +93,8 @@ async function loadAll() {
     return;
   }
 
-  const ids = state.characters.map(c => c.id);
+  // an RL may have no cast at all; `in` needs a value, so an id that matches nothing stands in
+  const ids = state.characters.length ? state.characters.map(c => c.id) : ["00000000-0000-0000-0000-000000000000"];
   let partsResult;
   let spendingResult;
   try {
@@ -127,11 +129,33 @@ async function loadAll() {
     state.spending = spendingResult.data ?? [];
   }
 
-  state.participations = (partsResult.data ?? []).map(row => ({ ...row, act: row.act ?? {} }));
+  state.participations = [...(partsResult.data ?? []).map(row => ({ ...row, act: row.act ?? {} })), ...rulerRows];
   populateDerivedFilters();
   renderAll();
-  setHistoryStatus(`${state.participations.length}件のキャスト参加記録を読み込みました。`, "success");
+  const rulerNote = rulerRows.length ? `（うちRL ${rulerRows.length}件）` : "";
+  setHistoryStatus(`${state.participations.length}件の参加記録${rulerNote}を読み込みました。`, "success");
   if (!spendingResult.error) setSpendingStatus(`${state.spending.length}件の経験点消費記録を読み込みました。`, "success");
+}
+
+// Acts the user ran as RL: one record per act, with no cast, handout or style. A failure here keeps the cast records usable.
+async function loadRulerRecords() {
+  try {
+    const { data, error } = await withRequestTimeout(
+      supabase.from("acts")
+        .select("id, slug, act_name, ruler_name, public_url, published_at, updated_at, ruler_participation, ruler_earned_experience")
+        .eq("published_by", state.user.id)
+        .eq("ruler_participation", true),
+      "RLの参加記録の取得がタイムアウトしました。"
+    );
+    if (error) throw error;
+    return (data ?? []).filter(act => act.ruler_participation === true).map(act => ({
+      id: `rl-${act.id}`, isRuler: true, character_id: "", cast_order: null, participation_role: "",
+      earned_experience: act.ruler_earned_experience, act
+    }));
+  } catch (error) {
+    console.warn("RL records could not be loaded.", error);
+    return [];
+  }
 }
 
 function failLoad(message, error) {
@@ -218,7 +242,8 @@ function filteredParticipations() {
   const role = el.role?.value || "";
   const direction = el.sort?.value === "asc" ? 1 : -1;
   return state.participations
-    .filter(row => allowed.has(String(row.character_id)))
+    // an RL record belongs to no player or cast, so choosing one of those hides it
+    .filter(row => row.isRuler ? !el.player?.value && !el.cast?.value : allowed.has(String(row.character_id)))
     .filter(row => !year || historyYear(row) === year)
     .filter(row => !query || actTitle(row).toLocaleLowerCase("ja").includes(query))
     .filter(row => !role || clean(row.participation_role) === role)
@@ -256,7 +281,7 @@ function renderHistory() {
   el.actList.innerHTML = `<div class="act-records act-records--flat">${years.map(year => renderYearGroup(year, groups.get(year), year === latest)).join("")}</div>`;
 
   const exp = rows.reduce((sum,r) => sum + Number(r.earned_experience || 0), 0);
-  const casts = new Set(rows.map(r => String(r.character_id)));
+  const casts = new Set(rows.filter(r => !r.isRuler).map(r => String(r.character_id)));
   setText(el.filterStatus, `${rows.length} RECORDS / ${exp} EXP / ${casts.size} CASTS`);
 }
 
@@ -278,7 +303,8 @@ function renderActRecord(row) {
   const title = actTitle(row);
   const date = historyDate(row);
   const role = clean(row.participation_role) || "—";
-  const castName = character ? fullName(character) : (row.character_name || "削除済みキャスト");
+  const castName = row.isRuler ? "RL参加" : character ? fullName(character) : (row.character_name || "削除済みキャスト");
+  const castNumber = row.isRuler ? "—" : `CAST ${String(row.cast_order || 1).padStart(2,"0")}`;
   const ruler = clean(row.act?.ruler_name) || "—";
   const titleHtml = row.act?.public_url
     ? `<a class="act-record__showcase-link" href="${escapeAttr(row.act.public_url)}" target="_blank" rel="noopener">${escapeHtml(title)}</a>`
@@ -293,12 +319,12 @@ function renderActRecord(row) {
         <span class="act-record-summary__exp">+${Number(row.earned_experience || 0)} EXP</span>
         <span class="act-record-summary__icon" aria-hidden="true">${open ? "−" : "＋"}</span>
       </button>
-      <div class="act-record__main"><p class="act-record__title">${titleHtml}</p><p class="act-record__meta">${escapeHtml(date)} / CAST ${String(row.cast_order || 1).padStart(2,"0")}</p></div>
+      <div class="act-record__main"><p class="act-record__title">${titleHtml}</p><p class="act-record__meta">${escapeHtml(date)}${row.isRuler ? "" : ` / ${castNumber}`}</p></div>
       <div class="act-record__role" data-participation-role><small>参加枠 / HANDOUT ROLE</small><strong>${escapeHtml(role)}</strong></div>
       <p class="act-record__ruler">${escapeHtml(ruler)}</p>
       <div class="act-record__facts">
         ${fact("act-record__fact--date", "参加日時 DATE", date)}
-        ${fact("act-record__fact--cast", "ハンドアウト CAST No.", `CAST ${String(row.cast_order || 1).padStart(2,"0")}`)}
+        ${fact("act-record__fact--cast", "ハンドアウト CAST No.", castNumber)}
         ${fact("act-record__fact--style", "スタイル ASSIGN STYLE", role)}
         ${fact("act-record__fact--ruler", "ルーラー RULER", ruler)}
       </div>
@@ -391,7 +417,7 @@ async function saveExperience(record, button) {
   const row = state.participations.find(r => String(r.id) === pid);
   const character = row && state.characters.find(c => String(c.id) === String(row.character_id));
   const value = Number(record.querySelector("[data-experience-input]")?.value);
-  if (!row || !character || !Number.isInteger(value) || value < 0 || value > 9999) {
+  if (!row || (!row.isRuler && !character) || !Number.isInteger(value) || value < 0 || value > 9999) {
     setHistoryStatus("獲得経験点は0～9999の整数で入力してください。", "error");
     return;
   }
@@ -400,10 +426,13 @@ async function saveExperience(record, button) {
     button.textContent = "保存中";
     try {
       const { data, error } = await withRequestTimeout(
-        supabase.from("act_participants")
-          .update({ earned_experience: value })
-          .eq("id", row.id).eq("character_id", character.id)
-          .select("id, earned_experience").single(),
+        row.isRuler
+          ? supabase.rpc("set_ruler_record_experience_for_current_user", { p_act_id: row.act.id, p_experience: value })
+            .then(result => ({ error: result.error, data: result.error ? null : { id: row.id, earned_experience: result.data } }))
+          : supabase.from("act_participants")
+            .update({ earned_experience: value })
+            .eq("id", row.id).eq("character_id", character.id)
+            .select("id, earned_experience").single(),
         "獲得経験点の保存がタイムアウトしました。"
       );
       if (error || String(data?.id ?? "") !== pid) {
@@ -426,10 +455,10 @@ async function saveExperience(record, button) {
 async function deleteParticipation(pid) {
   const row = state.participations.find(r => String(r.id) === pid);
   const character = row && state.characters.find(c => String(c.id) === String(row.character_id));
-  if (!row || !character) return setHistoryStatus("削除対象の参加履歴を確認できませんでした。", "error");
+  if (!row || (!row.isRuler && !character)) return setHistoryStatus("削除対象の参加履歴を確認できませんでした。", "error");
   const ok = await confirmAction({
     title: "参加アクト履歴を削除",
-    lines: [["キャスト", fullName(character)], ["アクト", actTitle(row)], ["獲得経験点", `${Number(row.earned_experience || 0)} EXP`]],
+    lines: [["キャスト", row.isRuler ? "RL参加" : fullName(character)], ["アクト", actTitle(row)], ["獲得経験点", `${Number(row.earned_experience || 0)} EXP`]],
     warning: "この操作は元に戻せません。"
   });
   if (!ok) return;
@@ -438,8 +467,11 @@ async function deleteParticipation(pid) {
     setHistoryStatus("参加アクト履歴を削除中…");
     try {
       const { data, error } = await withRequestTimeout(
-        supabase.from("act_participants").delete()
-          .eq("id", row.id).eq("character_id", character.id).select("id").single(),
+        row.isRuler
+          ? supabase.rpc("delete_ruler_record_for_current_user", { p_act_id: row.act.id })
+            .then(result => ({ error: result.error, data: result.error ? null : { id: row.id } }))
+          : supabase.from("act_participants").delete()
+            .eq("id", row.id).eq("character_id", character.id).select("id").single(),
         "参加アクト履歴の削除がタイムアウトしました。"
       );
       if (error || String(data?.id ?? "") !== pid) {
