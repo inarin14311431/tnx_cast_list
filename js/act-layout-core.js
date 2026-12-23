@@ -216,6 +216,34 @@ export const WRITING_MODES = Object.freeze([
   ["horizontal", "横組み"],
   ["vertical", "縦組み"]
 ]);
+// Continuous part motion after the entrance (part.motion). Amplitude is px
+// for the translations; pulse-scale reads it as a percentage-ish amount
+// (12 -> scale 1.06 at the peak). Phase shifts where in the cycle it starts.
+export const MOTION_KINDS = Object.freeze([
+  ["none", "なし"],
+  ["float", "漂う（上下）"],
+  ["sway-x", "左右に往復"],
+  ["sway-y", "上下に往復"],
+  ["orbit", "円運動"],
+  ["pulse-scale", "拡大縮小を繰り返す"],
+  ["spin", "回転し続ける"]
+]);
+// Per-character text animation (props.textAnim). "none" keeps the older
+// typewriter switch; any other value takes its place.
+export const TEXT_ANIM_KINDS = Object.freeze([
+  ["none", "なし（1文字ずつ表示の設定に従う）"],
+  ["scramble", "スクランブル"],
+  ["stagger-bounce", "1文字ずつ跳ねる"],
+  ["stagger-slide", "1文字ずつスライド"]
+]);
+// How a custom scene enters (canvas.transition), played over the canvas.
+export const TRANSITION_KINDS = Object.freeze([
+  ["none", "なし"],
+  ["diagonal-wipe", "斜めワイプ"],
+  ["glitch", "グリッチ遷移"],
+  ["flash", "フラッシュ"],
+  ["fade-black", "黒フェード"]
+]);
 // Part types that carry the text-effect props.
 export const TEXT_PART_TYPES = Object.freeze(["title", "text", "badge", "quote"]);
 
@@ -228,6 +256,9 @@ const shapeKindValues = SHAPE_KINDS.map(([value]) => value);
 const blendModeValues = BLEND_MODES.map(([value]) => value);
 const loopKindValues = LOOP_KINDS.map(([value]) => value);
 const writingModeValues = WRITING_MODES.map(([value]) => value);
+const motionKindValues = MOTION_KINDS.map(([value]) => value);
+const textAnimKindValues = TEXT_ANIM_KINDS.map(([value]) => value);
+const transitionKindValues = TRANSITION_KINDS.map(([value]) => value);
 
 // Props every part carries: hide-when-empty, frame style, neon shadow, glow,
 // mask/clip, rotation/skew and blend/filter.
@@ -261,7 +292,9 @@ function textEffectProps() {
     letterSpacing: 0,
     italic: false,
     typewriter: false,
-    typeCharMs: 60
+    typeCharMs: 60,
+    textAnim: "none",
+    textAnimCharMs: 60
   };
 }
 
@@ -349,7 +382,70 @@ export function newPartId() {
   return `p_${idCounter}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function createPart(type, { x = 80, y = 80, props = {}, animation = {}, id } = {}) {
+// Scene camera: the whole canvas moves from the "from" framing to the "to"
+// framing over durationMs (zoom = scale, pan = x/y px, tilt = rotate deg),
+// with an optional decaying shake (px). The defaults do not move.
+export function defaultCamera() {
+  return {
+    fromScale: 1, toScale: 1, fromX: 0, fromY: 0, toX: 0, toY: 0,
+    fromRotate: 0, toRotate: 0, shake: 0,
+    delayMs: 0, durationMs: 6000, easing: "ease-in-out"
+  };
+}
+
+export function normalizeCamera(raw) {
+  const camera = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const defaults = defaultCamera();
+  const scale = key => clampNumber(camera[key] ?? defaults[key], 0.5, 2.5);
+  const pan = key => clampNumber(camera[key] ?? defaults[key], -640, 640);
+  const tilt = key => clampNumber(camera[key] ?? defaults[key], -15, 15);
+  return {
+    fromScale: scale("fromScale"), toScale: scale("toScale"),
+    fromX: pan("fromX"), fromY: pan("fromY"), toX: pan("toX"), toY: pan("toY"),
+    fromRotate: tilt("fromRotate"), toRotate: tilt("toRotate"),
+    shake: clampNumber(camera.shake ?? defaults.shake, 0, 40),
+    delayMs: clampNumber(camera.delayMs ?? defaults.delayMs, 0, 10000),
+    durationMs: clampNumber(camera.durationMs ?? defaults.durationMs, 0, 30000),
+    easing: enumValue(camera.easing, ANIMATION_EASINGS, defaults.easing)
+  };
+}
+
+export function cameraIsStill(camera) {
+  const c = normalizeCamera(camera);
+  return c.fromScale === c.toScale && c.fromX === c.toX && c.fromY === c.toY
+    && c.fromRotate === c.toRotate && !c.shake;
+}
+
+export function defaultTransition() {
+  return { kind: "none", durationMs: 700, color: themeColor("bg") };
+}
+
+export function normalizeTransition(raw) {
+  const transition = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const defaults = defaultTransition();
+  return {
+    kind: enumValue(transition.kind, transitionKindValues, defaults.kind),
+    durationMs: clampNumber(transition.durationMs ?? defaults.durationMs, 0, 5000),
+    color: normalizeColor(transition.color, defaults.color)
+  };
+}
+
+export function defaultPartMotion() {
+  return { kind: "none", amplitude: 12, periodMs: 4000, phaseDeg: 0 };
+}
+
+export function normalizePartMotion(raw) {
+  const motion = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const defaults = defaultPartMotion();
+  return {
+    kind: enumValue(motion.kind, motionKindValues, defaults.kind),
+    amplitude: clampNumber(motion.amplitude ?? defaults.amplitude, 0, 200),
+    periodMs: clampNumber(motion.periodMs ?? defaults.periodMs, 300, 30000),
+    phaseDeg: clampNumber(motion.phaseDeg ?? defaults.phaseDeg, -360, 360)
+  };
+}
+
+export function createPart(type, { x = 80, y = 80, props = {}, animation = {}, motion = {}, id } = {}) {
   const definition = PART_TYPES[type];
   if (!definition) throw new Error(`未知のパーツ種別: ${type}`);
   return {
@@ -362,7 +458,8 @@ export function createPart(type, { x = 80, y = 80, props = {}, animation = {}, i
     z: 0,
     visible: true,
     props: { ...commonProps(), ...definition.defaults(), ...props },
-    animation: { kind: "fade", delayMs: 0, durationMs: 600, easing: "ease-out", ...animation }
+    animation: { kind: "fade", delayMs: 0, durationMs: 600, easing: "ease-out", ...animation },
+    motion: { ...defaultPartMotion(), ...motion }
   };
 }
 
@@ -373,7 +470,9 @@ export function createLayout(parts) {
     canvas: {
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
-      background: { kind: "color", value: themeColor("bg") }
+      background: { kind: "color", value: themeColor("bg") },
+      camera: defaultCamera(),
+      transition: defaultTransition()
     },
     parts
   };
@@ -609,6 +708,8 @@ function normalizeProps(type, rawProps) {
     props.italic = raw.italic === true;
     props.typewriter = raw.typewriter === true;
     props.typeCharMs = clampNumber(raw.typeCharMs ?? defaults.typeCharMs, 10, 500);
+    props.textAnim = enumValue(raw.textAnim, textAnimKindValues, defaults.textAnim);
+    props.textAnimCharMs = clampNumber(raw.textAnimCharMs ?? defaults.textAnimCharMs, 10, 500);
   }
 
   return props;
@@ -637,7 +738,8 @@ export function normalizePart(raw, index) {
       delayMs: clampNumber(animation.delayMs ?? 0, 0, 10000),
       durationMs: clampNumber(animation.durationMs ?? 600, 0, 5000),
       easing: enumValue(animation.easing, ANIMATION_EASINGS, "ease-out")
-    }
+    },
+    motion: normalizePartMotion(raw.motion)
   };
 }
 
@@ -711,7 +813,9 @@ export function normalizeLayout(rawLayout, frame, { allowImage = true } = {}) {
     canvas: {
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
-      background
+      background,
+      camera: normalizeCamera(rawLayout.canvas?.camera),
+      transition: normalizeTransition(rawLayout.canvas?.transition)
     },
     parts
   };
@@ -917,12 +1021,27 @@ export function typingMs(count, charMs) {
   return Math.min(TYPE_MAX_MS, count * charMs);
 }
 
-// How long a part's typing takes in this context; 0 when it does not type.
-export function typeDurationMs(part, context) {
-  if (!part.props.typewriter || !TEXT_PART_TYPES.includes(part.type)) return 0;
+// The per-character animation a text part plays: props.textAnim wins over
+// the older typewriter switch, so the two never run at once.
+export function effectiveTextAnim(part) {
+  if (!TEXT_PART_TYPES.includes(part.type)) return "none";
+  if (part.props.textAnim && part.props.textAnim !== "none") return part.props.textAnim;
+  return part.props.typewriter ? "typewriter" : "none";
+}
+
+// How long a part's per-character animation takes in this context; 0 when it
+// has none. Scramble/stagger run at textAnimCharMs, typewriter at typeCharMs.
+export function textAnimDurationMs(part, context) {
+  const kind = effectiveTextAnim(part);
+  if (kind === "none") return 0;
   const texts = [resolveVars(part.props.text, context).text];
   if (part.type === "quote" && part.props.speaker) texts.push(`— ${resolveVars(part.props.speaker, context).text}`);
-  return typingMs(texts.reduce((sum, text) => sum + splitCharacters(text).length, 0), part.props.typeCharMs);
+  const charMs = kind === "typewriter" ? part.props.typeCharMs : part.props.textAnimCharMs;
+  return typingMs(texts.reduce((sum, text) => sum + splitCharacters(text).length, 0), charMs);
+}
+
+export function typeDurationMs(part, context) {
+  return textAnimDurationMs(part, context);
 }
 
 // ---- Animation ------------------------------------------------------------
@@ -977,6 +1096,106 @@ export function keyframesFor(kind, props) {
       ];
     default:
       return [{ opacity: 1 }, { opacity: 1 }];
+  }
+}
+
+// ---- Continuous motion / camera / transition keyframes -------------------
+// Pure keyframe builders for the renderer (Web Animations). All of them are
+// skipped by the renderer under prefers-reduced-motion.
+
+const round3 = value => Math.round(value * 1000) / 1000;
+
+// One cycle of a part's continuous motion, sampled so phaseDeg is baked in.
+// The base rotation/skew stays on every frame, like the entrance keyframes.
+export function motionKeyframes(part) {
+  const motion = normalizePartMotion(part.motion);
+  if (motion.kind === "none") return [];
+  const base = partTransform(part.props);
+  const amp = motion.amplitude;
+  const phase = motion.phaseDeg * Math.PI / 180;
+  const frame = transform => ({ transform: base ? `${transform} ${base}` : transform });
+  if (motion.kind === "spin") {
+    return [0, 0.25, 0.5, 0.75, 1].map(t =>
+      frame(`rotate(${round3(motion.phaseDeg + t * 360)}deg)`));
+  }
+  const samples = 16;
+  const frames = [];
+  for (let i = 0; i <= samples; i += 1) {
+    const angle = phase + i / samples * Math.PI * 2;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    let transform;
+    switch (motion.kind) {
+      case "float":
+        transform = `translate(${round3(cos * amp * 0.35)}px, ${round3(sin * amp)}px)`;
+        break;
+      case "sway-x":
+        transform = `translateX(${round3(sin * amp)}px)`;
+        break;
+      case "sway-y":
+        transform = `translateY(${round3(sin * amp)}px)`;
+        break;
+      case "orbit":
+        transform = `translate(${round3(cos * amp)}px, ${round3(sin * amp)}px)`;
+        break;
+      case "pulse-scale":
+        transform = `scale(${round3(1 + sin * amp / 200)})`;
+        break;
+      default:
+        transform = "translate(0px, 0px)";
+    }
+    frames.push(frame(transform));
+  }
+  return frames;
+}
+
+// The camera move as keyframes over the whole canvas. Shake is a decaying
+// jitter sampled into the frames, so it settles by the end of the move.
+export function cameraKeyframes(camera) {
+  const c = normalizeCamera(camera);
+  // a framing that never moves still has to be applied when it is not the plain one (e.g. zoomed from start to end)
+  if (cameraIsStill(c) && c.fromScale === 1 && !c.fromX && !c.fromY && !c.fromRotate) return [];
+  const samples = c.shake ? 24 : 1;
+  const frames = [];
+  for (let i = 0; i <= samples; i += 1) {
+    const t = i / samples;
+    const decay = c.shake * (1 - t);
+    const shakeX = decay ? Math.sin(t * Math.PI * 14) * decay : 0;
+    const shakeY = decay ? Math.cos(t * Math.PI * 11) * decay * 0.7 : 0;
+    const x = c.fromX + (c.toX - c.fromX) * t + shakeX;
+    const y = c.fromY + (c.toY - c.fromY) * t + shakeY;
+    const rotate = c.fromRotate + (c.toRotate - c.fromRotate) * t;
+    const scale = c.fromScale + (c.toScale - c.fromScale) * t;
+    frames.push({
+      transform: `translate(${round3(x)}px, ${round3(y)}px) rotate(${round3(rotate)}deg) scale(${round3(scale)})`
+    });
+  }
+  return frames;
+}
+
+// The overlay animation that brings a custom scene in. The overlay element
+// itself (colour, stripes) is styled by the renderer's CSS classes.
+export function transitionKeyframes(transition) {
+  const t = normalizeTransition(transition);
+  switch (t.kind) {
+    case "diagonal-wipe":
+      return [
+        { transform: "translateX(-115%) skewX(-12deg)", opacity: 1 },
+        { transform: "translateX(115%) skewX(-12deg)", opacity: 1 }
+      ];
+    case "glitch":
+      return [
+        { opacity: 0.9, transform: "translateX(-14px)", filter: "hue-rotate(90deg)" },
+        { opacity: 0.35, transform: "translateX(10px)", filter: "hue-rotate(-60deg)" },
+        { opacity: 0.75, transform: "translateX(-6px)", filter: "hue-rotate(40deg)" },
+        { opacity: 0, transform: "translateX(0)", filter: "none" }
+      ];
+    case "flash":
+      return [{ opacity: 0.95 }, { opacity: 0 }];
+    case "fade-black":
+      return [{ opacity: 1 }, { opacity: 0 }];
+    default:
+      return [];
   }
 }
 

@@ -32,7 +32,7 @@ async function initializeShowcaseGenerator() {
   try {
     // Guest persistence must be registered before mode-specific publishing so
     // both standard and cinematic buttons save the same supporting-cast data.
-    await import("./showcase-generator-v3.js?v=bdf88f28");
+    await import("./showcase-generator-v3.js?v=86f1face");
     await import("./showcase-act-subtitle.js?v=501b7a5b");
     await import("./showcase-scenario-writer.js?v=e4750a02");
     await import("./showcase-dedicated-output.js?v=cdd8099e");
@@ -40,7 +40,7 @@ async function initializeShowcaseGenerator() {
     // Before the guest bridge and the publisher: a publish click generates the HTML first, then reaches them.
     await import("./showcase-publish-flow.js?v=f06815e0");
     await import("./showcase-guest-publish-bridge.js?v=809b92f6");
-    await import("./showcase-dynamic-publish-v3.js?v=bc35db0b");
+    await import("./showcase-dynamic-publish-v3.js?v=62309822");
     await import("./showcase-publish-result.js?v=c6d62277");
     await import("./showcase-publish-url-canonicalizer.js?v=d365d9fd");
     document.documentElement.dataset.showcaseGeneratorState = "ready";
@@ -65,10 +65,10 @@ async function initializeShowcaseGenerator() {
 
   try {
     await import("./showcase-output-normalizer.js?v=cea76d1b");
-    await import("./showcase-scene-selector.js?v=a1999510");
-    await import("./showcase-edit-restore.js?v=e7c0006e");
+    await import("./showcase-scene-selector.js?v=945a042d");
+    await import("./showcase-edit-restore.js?v=da380978");
     // After the restore: the copy fills the rows with its helpers (the same module instance).
-    await import("./showcase-copy-from-public.js?v=a59d94e5");
+    await import("./showcase-copy-from-public.js?v=88e5aecf");
     await import("./showcase-delete.js?v=3f62ca3a");
     await import("./showcase-owned-list.js?v=71944577");
   } catch (error) {

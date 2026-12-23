@@ -64,6 +64,7 @@
     "migrations/20261020_unlisted_bundle_troops_public_and_rls_initplan.sql",
     "migrations/20261021_drop_migration_backup_schemas.sql",
     "migrations/20261114_act_participant_roles.sql",
-    "migrations/20261223_act_ruler_participation.sql"
+    "migrations/20261223_act_ruler_participation.sql",
+    "migrations/20261223_act_ruler_players.sql"
   ]
 }

@@ -67,7 +67,8 @@ function renderShowcase(data) {
       }))
     : [];
   if (!castList.length) throw new Error("このアクト紹介には表示できるキャストがありません。");
-  navigation.replaceChildren(...castList.map((item, index) => createNavigationItem(item, index)));
+  // the guest links (act-showcase-standard-guests.js) may already be there, whichever data arrived first: keep them
+  navigation.replaceChildren(...castList.map((item, index) => createNavigationItem(item, index)), ...navigation.querySelectorAll('a[href^="#guest-"]'));
   casts.replaceChildren(...castList.map((item, index) => createCastCard(item, index)));
 }
 

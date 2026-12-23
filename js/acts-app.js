@@ -2,6 +2,7 @@ import { supabase } from "./supabase-client.js";
 import { requireAuth } from "./auth-state.js?v=a766246e";
 import { withRequestTimeout } from "./async-timeout.js?v=526a0b5a";
 import { escapeHtml, escapeAttribute as escapeAttr } from "./dom-escape.js?v=46402d5f";
+import { normalizeRulerPlayers, playersFromShowcaseCasts } from "./ruler-players.js?v=f53fbdc2";
 
 const el = {
   status: document.querySelector("#history-status"),
@@ -142,7 +143,7 @@ async function loadRulerRecords() {
   try {
     const { data, error } = await withRequestTimeout(
       supabase.from("acts")
-        .select("id, slug, act_name, ruler_name, public_url, published_at, updated_at, ruler_participation, ruler_earned_experience")
+        .select("id, slug, act_name, ruler_name, public_url, published_at, updated_at, ruler_participation, ruler_earned_experience, ruler_players, showcase_data")
         .eq("published_by", state.user.id)
         .eq("ruler_participation", true),
       "RLの参加記録の取得がタイムアウトしました。"
@@ -150,7 +151,9 @@ async function loadRulerRecords() {
     if (error) throw error;
     return (data ?? []).filter(act => act.ruler_participation === true).map(act => ({
       id: `rl-${act.id}`, isRuler: true, character_id: "", cast_order: null, participation_role: "",
-      earned_experience: act.ruler_earned_experience, act
+      earned_experience: act.ruler_earned_experience, act,
+      // an act published before the names were kept still has them on its showcase cards
+      players: normalizeRulerPlayers(act.ruler_players).length ? normalizeRulerPlayers(act.ruler_players) : playersFromShowcaseCasts(act.showcase_data?.casts)
     }));
   } catch (error) {
     console.warn("RL records could not be loaded.", error);
@@ -310,7 +313,7 @@ function renderActRecord(row) {
     ? `<a class="act-record__showcase-link" href="${escapeAttr(row.act.public_url)}" target="_blank" rel="noopener">${escapeHtml(title)}</a>`
     : escapeHtml(title);
   return `<section class="act-character-group act-character-group--flat" data-character-id="${escapeAttr(row.character_id)}">
-    <article class="act-record${open ? " is-detail-open" : ""}${row.act?.public_url ? " has-showcase-link" : ""}" data-participation-id="${escapeAttr(pid)}" data-history-cast="${escapeAttr(castName)}">
+    <article class="act-record${open ? " is-detail-open" : ""}${row.act?.public_url ? " has-showcase-link" : ""}" data-participation-id="${escapeAttr(pid)}" data-history-cast="${escapeAttr(castName)}"${row.isRuler ? ` data-ruler-players="${escapeAttr(JSON.stringify(row.players))}"` : ""}>
       <button type="button" class="act-record-summary" data-action="toggle-detail" aria-expanded="${open}">
         <span class="act-record-summary__date">${escapeHtml(date)}</span>
         <span class="act-record-summary__title">${escapeHtml(title)}</span>

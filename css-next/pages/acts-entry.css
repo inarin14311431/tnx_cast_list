@@ -13,8 +13,8 @@
 @import url("./acts-maintenance.css?v=008d1fed") layer(acts-page);
 
 /* Experience ticket is isolated from the act-history cascade. */
-@import url("./experience-ticket.css?v=a9ef4ecb") layer(experience-ticket);
-@import url("./experience-ticket-layout.css?v=2f390089") layer(experience-ticket);
+@import url("./experience-ticket.css?v=83dd9bc7") layer(experience-ticket);
+@import url("./experience-ticket-layout.css?v=2120bdcc") layer(experience-ticket);
 
 /* Summary hierarchy is a first-class act-history module. */
 @import url("./acts-summary.css?v=cbd4a886") layer(acts-summary);

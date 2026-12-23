@@ -50,3 +50,8 @@
     font-size: clamp(1.2rem, 5.2vw, 1.8rem);
   }
 }
+
+/* the list of players needs the whole row: on phones the signature field would otherwise take one column only */
+@media (max-width: 640px) {
+  .experience-ticket__fields > .experience-ticket__field--signature:has(.experience-ticket__players) { grid-column: 1 / -1; }
+}
