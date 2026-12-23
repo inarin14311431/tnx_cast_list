@@ -1,10 +1,10 @@
 import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
-import { prepareNeoTokyoLoading, runNeoTokyoIntro } from "./act-showcase-neotokyo.js?v=912cb652";
+import { prepareNeoTokyoLoading, runNeoTokyoIntro } from "./act-showcase-neotokyo.js?v=d113fb10";
 import { loadPublicShowcase, loadPublicShowcaseGuests, normalizeShowcaseSlug } from "./public-showcase-service.js?v=5da4463c";
 import { buildKeyStyle, buildVisualCaption } from "./act-showcase-visual-caption.js?v=47f6e034";
 import { normalizeShowcaseDisplayQuotes } from "./showcase-display-format.js?v=728d9084";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
-import { DEFAULT_SCENE_PATTERN, playWithFallback, resolveSceneComposition } from "./act-showcase-scenes.js?v=ac403d62";
+import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, playWithFallback, resolveSceneComposition } from "./act-showcase-scenes.js?v=a4f64116";
 import { normalizeReadyGuests } from "./act-showcase-ready-b.js?v=b0bf110a";
 import { showLoadError } from "./act-showcase-load-error.js?v=5fbf444f";
 import { createFinaleB } from "./act-showcase-finale-b.js?v=5a05338b";
@@ -24,7 +24,8 @@ const pageStartedAt = performance.now();
 // A pattern other than "a" has to leave the static page as it is until it has succeeded, so that a failure plays "a" on an untouched page.
 const FINALE_PATTERNS = {
   [DEFAULT_SCENE_PATTERN]: renderFinaleA,
-  b: renderFinaleB
+  b: renderFinaleB,
+  custom: renderFinaleCustom
 };
 
 initialize();
@@ -40,6 +41,7 @@ async function initialize() {
     const data = await loadPublicShowcase(slug);
     globalThis.TNX_SHOWCASE_THEME?.applySaved(data?.theme);
     const model = createShowcaseModel(data, slug);
+    if (isNeoTokyo) await applyCustomScenes(model, data);
     // the patterns that draw the guests themselves (the boot log of LOADING B, ACT READY B, finale B); pattern A gets them from js/act-showcase-supporting-cast.js
     const drawsGuests = model.scenes.loading === "b" || model.scenes.ready === "b" || model.scenes.finale === "b";
     if (isNeoTokyo && drawsGuests) {
@@ -74,9 +76,25 @@ async function initialize() {
       finishIntro();
     }
     initializeMotion(finale.opening, finale.board);
+    finale.play?.({ reducedMotion: prefersReducedMotion() });
   } catch (error) {
     console.error(error);
     showLoadError(error?.message || "アクト紹介を読み込めませんでした。");
+  }
+}
+
+// The custom pattern (js/act-showcase-custom.js) is loaded only when the composition names it. A frame it cannot play,
+// or a failure to load it, leaves that frame on pattern "a".
+async function applyCustomScenes(model, data) {
+  if (!Object.values(model.scenes).includes(CUSTOM_PATTERN)) return;
+  try {
+    const { prepareCustomScenes } = await import("./act-showcase-custom.js?v=d458f072");
+    model.custom = prepareCustomScenes(data, model.scenes);
+    model.scenes = model.custom.composition;
+  } catch (error) {
+    console.warn(`ACT SHOWCASE: the custom pattern is unavailable, playing "${DEFAULT_SCENE_PATTERN}" instead`, error);
+    model.scenes = Object.fromEntries(Object.entries(model.scenes)
+      .map(([frame, pattern]) => [frame, pattern === CUSTOM_PATTERN ? DEFAULT_SCENE_PATTERN : pattern]));
   }
 }
 
@@ -92,6 +110,17 @@ function renderFinaleA(model) {
   renderOpening(model);
   applyBackground(model.background);
   return { opening, board: renderPoster(model) };
+}
+
+// The custom finale replaces the hero only: the cast board below it (details and links) is pattern A's, and the root stays
+// marked "a" so the layers of that board still apply. The view is built first, so a failure leaves the page untouched.
+function renderFinaleCustom(model) {
+  const { view, play } = model.custom.createView("finale", model, { className: "act-custom--finale" });
+  const { board } = renderFinaleA(model);
+  // kept in the page (other layers write into it) but not shown: its layout rules outrank the hidden attribute
+  opening.style.setProperty("display", "none", "important");
+  opening.before(view);
+  return { opening: view, board, play };
 }
 
 // Pattern B ("key visual") builds its whole page in a detached tree first; only when that has worked is the static hero replaced and the

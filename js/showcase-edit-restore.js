@@ -5,7 +5,8 @@ import { planShowcaseRestore } from "./showcase-restore-matching.js?v=80d34654";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
 import { splitSavedFullName } from "./showcase-copy-source.js?v=fcd12065";
 import { splitReading } from "./act-poster-layout.js?v=683febc8";
-import { formatSceneSelectionField } from "./act-showcase-scenes.js?v=ac403d62";
+import { formatCustomScenesField } from "./showcase-custom-scenes.js?v=f44d3626";
+import { formatSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 
 const MAX_CASTS = 6;
 const RESTORE_PARAM = "edit";
@@ -15,6 +16,7 @@ const elements = {
   actName: document.querySelector("#act-name"),
   showcaseTheme: document.querySelector("#showcase-theme"),
   showcaseScenes: document.querySelector("#showcase-scenes"),
+  showcaseCustomScenes: document.querySelector("#showcase-custom-scenes"),
   rulerName: document.querySelector("#ruler-name"),
   publishSlug: document.querySelector("#publish-slug"),
   introText: document.querySelector("#intro-text"),
@@ -163,6 +165,7 @@ export function restoreBasicFields(data, showcase, slug) {
   elements.showcaseTheme?.dispatchEvent(new Event("change", { bubbles: true }));
   // Always written, also when empty, so the composition of a previously restored act does not leak into this one.
   setField(elements.showcaseScenes, formatSceneSelectionField(showcase.scenes));
+  setField(elements.showcaseCustomScenes, formatCustomScenesField(showcase.customScenes));
   setField(elements.rulerName, showcase.rulerName || data?.rulerName || "");
   setField(elements.introText, showcase.trailer?.body || showcase.intro || "");
 

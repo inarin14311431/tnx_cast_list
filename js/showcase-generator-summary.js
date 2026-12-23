@@ -16,6 +16,8 @@ export const SCENE_FRAME_SHORT_NAMES = Object.freeze({
 const FRAME_ORDER = Object.keys(SCENE_FRAME_SHORT_NAMES);
 
 // The composition ({ frame: pattern }, only the frames that are not "a") as one line.
+const patternName = pattern => (pattern === "custom" ? "カスタム" : pattern.toUpperCase());
+
 export function summarizeScenes(selection) {
   const byPattern = new Map();
   for (const frame of FRAME_ORDER) {
@@ -26,10 +28,10 @@ export function summarizeScenes(selection) {
   }
   if (!byPattern.size) return "すべて A(標準)";
   const changed = [...byPattern.values()].reduce((sum, frames) => sum + frames.length, 0);
-  if (byPattern.size === 1 && changed === FRAME_ORDER.length) return `すべて ${[...byPattern.keys()][0].toUpperCase()}`;
+  if (byPattern.size === 1 && changed === FRAME_ORDER.length) return `すべて ${patternName([...byPattern.keys()][0])}`;
   const parts = [...byPattern.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([pattern, frames]) => `${pattern.toUpperCase()}:${frames.map(frame => SCENE_FRAME_SHORT_NAMES[frame]).join("・")}`);
+    .map(([pattern, frames]) => `${patternName(pattern)}:${frames.map(frame => SCENE_FRAME_SHORT_NAMES[frame]).join("・")}`);
   return changed === FRAME_ORDER.length ? parts.join(" / ") : `${parts.join(" / ")} / ほかは A`;
 }
 

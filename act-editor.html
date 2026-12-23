@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <!-- modulepreload:start -->
+  <link rel="modulepreload" href="./js/act-layout-core.js?v=bd80c648">
+  <link rel="modulepreload" href="./js/act-showcase-scenes.js?v=a4f64116">
+  <link rel="modulepreload" href="./js/showcase-cast-number.js?v=944a948e">
+  <link rel="modulepreload" href="./js/act-layout-render.js?v=916359c1">
+  <link rel="modulepreload" href="./js/showcase-scene-selector.js?v=a1999510">
+  <link rel="modulepreload" href="./js/showcase-custom-scenes.js?v=f44d3626">
+  <link rel="modulepreload" href="./js/showcase-generator-summary.js?v=5485bc1c">
+  <link rel="modulepreload" href="./js/supabase-client.js">
+  <link rel="modulepreload" href="./js/vendor/supabase-js.js">
+  <link rel="modulepreload" href="./js/showcase-manual-image.js?v=775d7987">
+  <!-- modulepreload:end -->
+  <script src="./js/theme-registry.js?v=febb3220"></script>
+  <script src="./js/css-next-theme.js?v=3676f0d6"></script>
+  <script src="./js/theme-scope.js?v=c1b12636"></script>
+  <link rel="stylesheet" href="./css-next/pages/act-editor-entry.css?v=e4fcebcd" data-css-system="next">
+  <link rel="stylesheet" href="./css-next/themes/index.css?v=e622f2d5" data-theme-system="1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>アクト紹介 自由配置エディタ // N◎VA CAST ARCHIVE</title>
+</head>
+<body data-page="act-editor.html">
+  <div class="background-grid"></div><div class="scanlines"></div>
+  <!-- 別枠ページ: 既存ページ・ナビからはリンクしない。直接URLでのみ開く試作エディタ。 -->
+  <div class="act-editor" id="act-editor">
+    <header class="act-editor__toolbar">
+      <h1 class="act-editor__title">アクト紹介 自由配置エディタ<small>ACT LAYOUT EDITOR (PROTOTYPE)</small></h1>
+      <span class="act-editor__embed" id="act-embed" hidden><b id="act-embed-title"></b><button type="button" id="act-embed-apply">生成画面に反映</button><button type="button" id="act-embed-export">JSON保存</button><button type="button" id="act-embed-import">JSON読み込み</button><input type="file" id="act-embed-file" accept="application/json,.json" hidden><button type="button" id="act-embed-close">閉じる</button></span>
+      <button type="button" id="act-undo">↩ 戻す</button>
+      <button type="button" id="act-redo">↪ 進む</button>
+      <button type="button" id="act-play">▶ プレビュー再生</button>
+      <button class="act-editor__standalone" type="button" id="act-export">JSON書き出し</button>
+      <button class="act-editor__standalone" type="button" id="act-import">JSON読み込み</button>
+      <button class="act-editor__standalone" type="button" id="act-download">JSON保存</button>
+      <label class="act-editor__check act-editor__standalone">JSONファイル<input type="file" id="act-load-file" accept="application/json,.json" hidden></label>
+      <label class="act-editor__check"><input type="checkbox" id="act-snap" checked> スナップ10px</label>
+      <label class="act-editor__check"><input type="checkbox" id="act-grid" checked> グリッド</label>
+    </header>
+
+    <section class="act-editor__context act-editor__standalone" aria-label="アクトとキャスト">
+      <div>
+        <label for="act-title">アクトタイトル（{{act.title}}）</label>
+        <input id="act-title" type="text" placeholder="アクト名">
+      </div>
+      <p class="act-editor__cast-status" id="act-cast-status">公開キャストを読み込み中…</p>
+      <button type="button" id="act-cast-reload">公開キャスト再取得</button>
+    </section>
+
+    <nav class="act-editor__tabs act-editor__standalone" id="act-tabs" aria-label="構成"></nav>
+
+    <main class="act-editor__main">
+      <section class="act-editor__panel" aria-label="パーツとレイヤー">
+        <h3>パーツ追加</h3>
+        <div class="act-editor__palette" id="act-palette"></div>
+        <p class="act-editor__note" id="act-limit-note"></p>
+        <h3>レイヤー（前面→背面）</h3>
+        <div id="act-layers"></div>
+        <p class="act-editor__note">操作: ドラッグ移動（<span class="act-editor__kbd">Alt</span>でスナップ無効）／右下ハンドルでリサイズ／<span class="act-editor__kbd">矢印</span>1px・<span class="act-editor__kbd">Shift+矢印</span>10px／<span class="act-editor__kbd">Ctrl+D</span>複製／<span class="act-editor__kbd">Delete</span>削除／<span class="act-editor__kbd">Ctrl+Z</span>戻す・<span class="act-editor__kbd">Ctrl+Shift+Z</span>進む</p>
+      </section>
+
+      <section class="act-editor__stage-wrap" id="act-stage-wrap" aria-label="キャンバス">
+        <div class="act-editor__stage-outer" id="act-stage-outer">
+          <div class="act-editor__stage is-grid" id="act-stage"></div>
+        </div>
+        <div class="act-editor__placeholder" id="act-placeholder" hidden></div>
+      </section>
+
+      <aside class="act-editor__panel" aria-label="プロパティ">
+        <h3>プロパティ</h3>
+        <div id="act-props"><p class="act-editor__note">パーツを選んでください。</p></div>
+        <div class="act-editor__standalone">
+          <h3>キャスト枠の割り当て</h3>
+          <div id="act-cast-slots"></div>
+          <h3>JSON</h3>
+          <textarea class="act-editor__json" id="act-json" spellcheck="false" placeholder="書き出し／読み込み用JSON"></textarea>
+        </div>
+        <p class="act-editor__note" id="act-msg" role="status"></p>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="./js/act-editor.js?v=114b6821"></script>
+</body>
+</html>

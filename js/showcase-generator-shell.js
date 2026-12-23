@@ -1,6 +1,6 @@
 import { getThemeSwatchColors } from "./showcase-output-css.js?v=6c2c74a1";
 import { SHOWCASE_BACKGROUND_PRESETS } from "./showcase-background-presets.js?v=7068197c";
-import { parseSceneSelectionField } from "./act-showcase-scenes.js?v=ac403d62";
+import { parseSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 import { hasGeneratedOutput } from "./showcase-generation-settle.js?v=cdbb78a8";
 import {
   publishBlocker,
@@ -10,7 +10,7 @@ import {
   summarizeScenes,
   summarizeSteps,
   themeShortName
-} from "./showcase-generator-summary.js?v=aa6bc728";
+} from "./showcase-generator-summary.js?v=5485bc1c";
 
 // The generator's frame (docs/SHOWCASE_GENERATOR_REDESIGN.md): the step navigation (the "published" band opens in showcase-owned-band.js),
 // the publish checklist and settings summary, and the HTML export dialog. Nothing here changes what is saved or published:

@@ -1,4 +1,4 @@
-import { renderShowcase, getStyleNames, formatHandle, formatFullName, obfuscatePublicId } from "./showcase-output-html.js?v=58ec06fd";
+import { renderShowcase, getStyles, getStyleNames, formatHandle, formatFullName, obfuscatePublicId } from "./showcase-output-html.js?v=58ec06fd";
 import { normalizeCastNumber, formatCastNumber, resolveCastNumber, findDuplicateCastNumber } from "./showcase-cast-number.js?v=944a948e";
 import { syncActCastOrders } from "./showcase-cast-order-sync.js?v=e989578b";
 import { escapeHtml, escapeAttribute } from "./dom-escape.js?v=46402d5f";
@@ -113,6 +113,10 @@ function bindEvents() {
     if (!event.detail) return;
     event.detail.publicCharacters = publicCharacters.slice();
     event.detail.ownPrivateCharacters = privateCharacters.slice();
+  });
+  // The custom layout editor (js/showcase-custom-scenes.js) previews with the act as it is filled in now.
+  document.addEventListener("tnx:showcase-preview-model-request", event => {
+    if (event.detail) event.detail.model = createPreviewModel();
   });
   document.addEventListener("tnx:showcase-select-archive-cast", event => {
     const detail = event.detail;
@@ -763,6 +767,25 @@ function handleSelectedCastInput(event) {
   } else return;
 
   invalidateGeneratedHtml();
+}
+
+// The same values the published showcase has (js/showcase-output-html.js), in the shape of the showcase page's model.
+function createPreviewModel() {
+  return {
+    actName: elements.actName?.value.trim() || "",
+    rulerName: elements.rulerName?.value.trim() || "",
+    scenarioWriterName: document.querySelector("#scenario-writer-name")?.value.trim() || "",
+    trailerTitle: "アクトトレーラー",
+    trailer: elements.introText?.value.trim() || "",
+    casts: selectedCasts.map((item, index) => ({
+      slot: `CAST ${formatCastNumber(item.castNo, index)}`,
+      fullName: item.manual && !String(item.character.handle ?? "").trim() ? item.character.character_name : formatFullName(item.character),
+      styles: getStyles(item.character).map(style => ({ label: `${style.name}${style.mark}` })),
+      meta: [{ label: "PLAYER", value: item.character.player_name || "" }],
+      imageUrl: item.character.image_url || "",
+      handout: { body: String(item.description ?? "").trim() }
+    }))
+  };
 }
 
 async function generateShowcase() {

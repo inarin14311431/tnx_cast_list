@@ -1,0 +1,402 @@
+/* Free-layout act showcase editor (act-editor.html).
+   The --act-* custom properties are the editor's fixed neon palette: the
+   stage keeps the showcase look whatever the site theme is, and
+   js/act-editor.js reads these tokens (getComputedStyle) as the default
+   part colours stored in the layout JSON. Editor chrome follows the theme
+   tokens (--color-*). No hardcoded colours outside the token definitions. */
+
+.act-editor {
+  --act-cyan: #00eaff;
+  --act-pink: #ff2a6d;
+  --act-gold: #ffd700;
+  --act-orange: #ffb347;
+  --act-text: #e8f2ff;
+  --act-cream: #ffe9a8;
+  --act-bg: #0a0e14;
+  --act-surface: #16233a;
+  box-sizing: border-box;
+  color: var(--color-text);
+}
+
+.act-editor *,
+.act-editor *::before,
+.act-editor *::after {
+  box-sizing: border-box;
+}
+
+.act-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+.act-editor__title {
+  margin: 0 auto 0 0;
+  font-size: 16px;
+}
+
+.act-editor__title small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.act-editor button,
+.act-editor select,
+.act-editor input,
+.act-editor textarea {
+  background: var(--color-field);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-muted);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+}
+
+.act-editor button {
+  cursor: pointer;
+}
+
+.act-editor button:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.act-editor button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.act-editor button.is-active {
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.act-editor__check {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.act-editor__context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  padding: 10px 14px 0;
+}
+
+.act-editor__context label {
+  display: block;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.act-editor__context input {
+  display: block;
+  margin-top: 4px;
+  min-width: 320px;
+}
+
+.act-editor__cast-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.act-editor__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 14px 0;
+}
+
+.act-editor__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.act-editor__modes span {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.act-editor__main {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 320px;
+  gap: 10px;
+  padding: 10px;
+  align-items: start;
+}
+
+.act-editor__panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-muted);
+  border-radius: 10px;
+  padding: 12px;
+  overflow: auto;
+  max-height: calc(100vh - 190px);
+}
+
+.act-editor__panel h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--color-accent-strong);
+}
+
+.act-editor__panel h3:not(:first-child) {
+  margin-top: 20px;
+}
+
+.act-editor__palette button {
+  display: block;
+  width: 100%;
+  margin: 7px 0;
+  text-align: left;
+}
+
+.act-editor__note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.act-editor__note--warn {
+  color: var(--color-warning);
+}
+
+.act-editor__note--error {
+  color: var(--color-danger);
+  white-space: pre-wrap;
+}
+
+.act-editor__layer {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 5px 0;
+}
+
+.act-editor__layer > button:first-child {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.act-editor__stage-wrap {
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-bg) 82%, var(--color-surface));
+  border: 1px solid var(--color-border-muted);
+  border-radius: 10px;
+  padding: 14px;
+  min-height: 520px;
+}
+
+.act-editor__stage-outer {
+  flex: none;
+  position: relative;
+}
+
+.act-editor__stage {
+  position: relative;
+  transform-origin: top left;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--color-border-muted),
+    0 18px 50px color-mix(in srgb, var(--act-bg) 75%, transparent);
+}
+
+.act-editor__stage.is-grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--act-cyan) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--act-cyan) 8%, transparent) 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+
+.act-editor__placeholder {
+  max-width: 900px;
+  margin: 60px auto;
+  text-align: center;
+  line-height: 1.8;
+  color: var(--color-text);
+}
+
+.act-editor__placeholder-big {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--color-accent-strong);
+}
+
+.act-editor__field {
+  margin: 12px 0 4px;
+}
+
+.act-editor__field > label {
+  display: block;
+  font-size: 12px;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+.act-editor__field input,
+.act-editor__field select,
+.act-editor__field textarea {
+  width: 100%;
+}
+
+.act-editor__field input[type="color"] {
+  height: 38px;
+  padding: 2px;
+}
+
+.act-editor__field input[type="checkbox"] {
+  width: auto;
+}
+
+.act-editor__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.act-editor__row3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 7px;
+}
+
+.act-editor__ops {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.act-editor__var-head {
+  font-size: 11px;
+  color: var(--color-accent-strong);
+  margin-top: 8px;
+}
+
+.act-editor__var-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+
+.act-editor__var-box button {
+  font-size: 11px;
+  padding: 4px 6px;
+  font-family: ui-monospace, monospace;
+}
+
+.act-editor__json {
+  width: 100%;
+  height: 170px;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+}
+
+.act-editor__slot {
+  border: 1px solid var(--color-border-muted);
+  border-radius: 8px;
+  padding: 8px;
+  margin: 8px 0;
+}
+
+.act-editor__slot > label {
+  display: block;
+  font-size: 12px;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+.act-editor__slot select {
+  width: 100%;
+}
+
+.act-editor__slot details {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.act-editor__kbd {
+  font-size: 11px;
+  border: 1px solid var(--color-border-muted);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  background: var(--color-field);
+}
+
+/* ---- Stage editing (the parts themselves: act-showcase-patterns.css) ---- */
+
+.act-editor .act-part {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.act-part--selected {
+  outline: 2px solid var(--act-cyan);
+  outline-offset: 1px;
+}
+
+.act-part--empty-ghost {
+  opacity: 0.35;
+  outline: 2px dashed var(--act-gold);
+  outline-offset: -2px;
+}
+
+.act-part__handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background: var(--act-cyan);
+  cursor: nwse-resize;
+  z-index: 999;
+  border-radius: 3px 0 0 0;
+}
+
+@media (max-width: 1100px) {
+  .act-editor__main {
+    grid-template-columns: 1fr;
+  }
+
+  .act-editor__panel {
+    max-height: none;
+  }
+}
+
+/* opened by the showcase generator (?embed=1): one frame's layout only */
+.act-editor.is-embedded .act-editor__standalone {
+  display: none;
+}
+
+.act-editor__embed:not([hidden]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+}
