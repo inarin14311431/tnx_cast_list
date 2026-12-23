@@ -66,9 +66,9 @@ async function initializeShowcaseGenerator() {
   try {
     await import("./showcase-output-normalizer.js?v=cea76d1b");
     await import("./showcase-scene-selector.js?v=a1999510");
-    await import("./showcase-edit-restore.js?v=fcca88b0");
+    await import("./showcase-edit-restore.js?v=e7c0006e");
     // After the restore: the copy fills the rows with its helpers (the same module instance).
-    await import("./showcase-copy-from-public.js?v=9ad9d195");
+    await import("./showcase-copy-from-public.js?v=a59d94e5");
     await import("./showcase-delete.js?v=3f62ca3a");
     await import("./showcase-owned-list.js?v=71944577");
   } catch (error) {

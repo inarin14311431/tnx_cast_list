@@ -13,11 +13,11 @@ import { uploadManualImage, removeManualImages, GUEST_IMAGE_FOLDER } from "./sho
 import {
   parseCopySource, copyDraftSlug, isCopySourceSlug, planCopiedCasts, guestFromPublicRow, sortedGuestRows,
   copyImageToOwnStorage, castDisplayName, isPlaceholderImage
-} from "./showcase-copy-source.js?v=fcd12065";
+} from "./showcase-copy-source.js?v=8c89fbcc";
 import {
   restoreBasicFields, fillCastNumber, fillManualIdentity, fillRoleAndHandout, fillTagline, clearSelections, findSelectedRow,
   findRowByIndex, selectedRowCount, setControl, waitFor
-} from "./showcase-edit-restore.js?v=fcca88b0";
+} from "./showcase-edit-restore.js?v=e7c0006e";
 
 const GENERIC_SUBTITLE = "CAST SHOWCASE";
 const PUBLISH_CONTROLS = "[data-publish-mode], #publish-button, #history-button";

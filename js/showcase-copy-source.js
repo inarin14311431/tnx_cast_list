@@ -4,7 +4,7 @@
 // The copy never writes to the source: its slug is never reused (the new draft gets the next automatic number, past the source's),
 // its pictures are fetched and uploaded again under the copier's own folder, and nothing of the source's act row, guests or files is
 // updated or removed. Registered casts are referred to, as when they are picked by hand.
-import { obfuscatePublicId, normalizeSerial } from "./showcase-restore-matching.js?v=80d34654";
+import { obfuscatePublicId, normalizeSerial } from "./showcase-restore-matching.js?v=4499fe96";
 import { nextActSlugFromRows } from "./showcase-slug.js";
 
 export const COPY_MAX_CASTS = 6;
