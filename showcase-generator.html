@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+JP:wght@700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css-next/pages/showcase-entry.css?v=51ad07f6" data-css-system="next">
+  <link rel="stylesheet" href="./css-next/pages/showcase-entry.css?v=59c055c7" data-css-system="next">
   <link rel="stylesheet" href="./css-next/themes/index.css?v=e622f2d5" data-theme-system="1">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -203,6 +203,10 @@
       <div class="showcase-panel__body">
         <ul id="publish-checklist" class="publish-checklist" aria-label="公開前の確認"></ul>
         <p id="publish-blocker" class="publish-blocker" role="status" hidden></p>
+        <label class="publish-ruler">
+          <input id="ruler-participation" type="checkbox">
+          <span>RLとして参加<small>参加アクト一覧に、ハンドアウトとスタイルが空欄の記録を1件だけ登録します。このアクトの自分のキャストの参加記録は登録されません（登録済みの分は、経験点ごと削除されます）。</small></span>
+        </label>
         <div class="publish-actions">
           <button id="publish-cinematic-button" class="is-publish is-primary" type="button" data-publish-mode="cinematic" disabled>豪華版で公開 <small>CINEMATIC SHOWCASE</small></button>
           <button id="publish-standard-button" class="is-publish" type="button" data-publish-mode="standard" disabled>スタンダード版で公開 <small>STANDARD SHOWCASE</small></button>
@@ -240,7 +244,7 @@
   </dialog>
   <script src="./js/showcase-handle-normalizer.js?v=0f416258"></script>
   <script src="./js/showcase-trailer-multiline.js?v=6c438860"></script>
-  <script type="module" src="./js/showcase-generator-loader.js?v=8859ed16"></script>
+  <script type="module" src="./js/showcase-generator-loader.js?v=e6f078fd"></script>
   <script type="module" src="./js/showcase-cast-pagination.js?v=ae584464"></script>
   <script type="module" src="./js/showcase-background-preset-picker.js?v=339d6584"></script>
   <script type="module" src="./js/showcase-auto-slug.js?v=1186f32e"></script>

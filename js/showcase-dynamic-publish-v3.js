@@ -64,7 +64,8 @@ async function publishDynamicShowcase(button, mode) {
     const participantIds = [...document.querySelectorAll('#selected-casts [data-character-id][data-visibility="public"]')]
       .map(row => row.dataset.characterId)
       .filter(Boolean);
-    if (!participantIds.length) throw new Error("アクト紹介を公開するには、公開キャストを1名以上選択してください。");
+    const asRuler = Boolean(document.querySelector("#ruler-participation")?.checked);
+    if (!participantIds.length && !asRuler) throw new Error("アクト紹介を公開するには、公開キャストを1名以上選択してください。RLとして公開する場合は「RLとして参加」にチェックしてください。");
 
     const slug = normalizeSlug(slugField?.value);
     if (!slug) throw new Error("アクト識別名を半角英数字とハイフンで入力してください。");
@@ -99,7 +100,9 @@ async function publishDynamicShowcase(button, mode) {
       p_act_name: actName,
       p_ruler_name: rulerName,
       p_showcase_data: showcaseData,
-      p_participant_ids: [...new Set(participantIds)]
+      p_participant_ids: [...new Set(participantIds)],
+      // sent only when checked, so publishing as before does not depend on the RL migration
+      ...(asRuler ? { p_as_ruler: true } : {})
     }), "公開結果を確認できませんでした。通信状態を確認し、ページを再読み込みして公開状態と参加履歴を確認してください。");
     if (error) throw new Error(translateError(error));
     if (!actId) throw new Error("公開したアクト紹介を確認できませんでした。");
