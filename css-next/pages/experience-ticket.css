@@ -108,6 +108,7 @@
 .experience-ticket__field > span small { margin-left: 8px; font: 700 .58rem/1 Georgia, serif; letter-spacing: .06em; }
 .experience-ticket__field > strong { display: block; overflow: hidden; font-size: clamp(1.2rem, 3vw, 1.85rem); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .experience-ticket__field--signature > strong { font-size: clamp(1.55rem, 4vw, 2.3rem); font-style: italic; text-align: right; }
+.experience-ticket__players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; margin: 0; padding: 0; list-style: none; font-size: clamp(.9rem, 2vw, 1.1rem); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
 .experience-ticket__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 20px 11px; color: #51443b; border-top: 1px dashed #8e8075; font: 700 .62rem/1 Georgia, serif; letter-spacing: .08em; }
 .experience-ticket__footer > * { white-space: nowrap; }
 .experience-ticket-note { margin: 10px 2px 0; color: #7f9197; font-size: .67rem; line-height: 1.55; }
@@ -149,6 +150,7 @@
   .experience-ticket__field--cast > strong { font-size: clamp(.7rem, 3.25vw, .96rem); }
   .experience-ticket__field--signature { min-height: 72px; }
   .experience-ticket__field--signature > strong { font-size: clamp(1rem, 5vw, 1.45rem); }
+  .experience-ticket__players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; font-size: clamp(.68rem, 3.2vw, .9rem); }
   .experience-ticket__footer { gap: 6px; padding: 7px 10px 9px; font-size: .48rem; letter-spacing: .04em; }
   .experience-ticket-note { margin-top: 8px; font-size: .58rem; line-height: 1.45; }
 }

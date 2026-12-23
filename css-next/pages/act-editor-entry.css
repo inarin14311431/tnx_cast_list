@@ -2,5 +2,5 @@
 @layer app, act-editor-page;
 
 @import url("../index.css?v=f2a816b7") layer(app);
-@import url("./act-showcase-patterns.css?v=7995df15") layer(act-editor-page);
+@import url("./act-showcase-patterns.css?v=3d3cdf7b") layer(act-editor-page);
 @import url("./act-editor.css?v=b2688412") layer(act-editor-page);

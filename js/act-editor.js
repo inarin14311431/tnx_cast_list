@@ -25,6 +25,7 @@ import {
   IMAGE_SHAPES,
   LOOP_KINDS,
   MAX_CAST_PARTS,
+  MOTION_KINDS,
   MAX_CAST_SLOTS,
   MAX_PARTS,
   PALETTE_KEYS,
@@ -32,7 +33,9 @@ import {
   PART_TYPES,
   PART_TYPE_NAMES,
   SHAPE_KINDS,
+  TEXT_ANIM_KINDS,
   TEXT_PART_TYPES,
+  TRANSITION_KINDS,
   VARIABLES,
   WRITING_MODES,
   canAddPart,
@@ -57,10 +60,10 @@ import {
   serializeState,
   validateState,
   withSectionMode
-} from "./act-layout-core.js?v=bd80c648";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=916359c1";
+} from "./act-layout-core.js?v=138d70ee";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=e09f7904";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=a1999510";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=945a042d";
 import { supabase } from "./supabase-client.js";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
@@ -510,6 +513,58 @@ function renderBackgroundFields(box) {
   }
 }
 
+// Scene camera + entering transition (canvas.camera / canvas.transition).
+function renderSceneMotionFields(box) {
+  const camera = layout().canvas.camera;
+  const transition = layout().canvas.transition;
+  box.append(element("h3", "", "カメラワーク"));
+  const scaleRow = element("div", "act-editor__row");
+  scaleRow.append(
+    field("開始倍率", numberInput(camera.fromScale, 0.5, 2.5, v => { camera.fromScale = v; }, 0.05)),
+    field("終了倍率", numberInput(camera.toScale, 0.5, 2.5, v => { camera.toScale = v; }, 0.05))
+  );
+  box.append(scaleRow);
+  const fromRow = element("div", "act-editor__row");
+  fromRow.append(
+    field("開始X（パン）", numberInput(camera.fromX, -640, 640, v => { camera.fromX = v; }, 10)),
+    field("開始Y（パン）", numberInput(camera.fromY, -640, 640, v => { camera.fromY = v; }, 10))
+  );
+  box.append(fromRow);
+  const toRow = element("div", "act-editor__row");
+  toRow.append(
+    field("終了X（パン）", numberInput(camera.toX, -640, 640, v => { camera.toX = v; }, 10)),
+    field("終了Y（パン）", numberInput(camera.toY, -640, 640, v => { camera.toY = v; }, 10))
+  );
+  box.append(toRow);
+  const tiltRow = element("div", "act-editor__row");
+  tiltRow.append(
+    field("開始の傾き（度）", numberInput(camera.fromRotate, -15, 15, v => { camera.fromRotate = v; }, 0.5)),
+    field("終了の傾き（度）", numberInput(camera.toRotate, -15, 15, v => { camera.toRotate = v; }, 0.5))
+  );
+  box.append(tiltRow);
+  box.append(field("画面シェイク（px、減衰）", numberInput(camera.shake, 0, 40, v => {
+    camera.shake = v;
+  })));
+  const cameraTimeRow = element("div", "act-editor__row");
+  cameraTimeRow.append(
+    field("カメラ遅延ms", numberInput(camera.delayMs, 0, 10000, v => { camera.delayMs = v; }, 100)),
+    field("カメラ時間ms", numberInput(camera.durationMs, 0, 30000, v => { camera.durationMs = v; }, 250))
+  );
+  box.append(cameraTimeRow);
+  box.append(field("カメラのイージング", selectInput(
+    camera.easing, ANIMATION_EASINGS.map(easing => [easing, easing]),
+    v => { camera.easing = v; }
+  )));
+  box.append(element("h3", "", "入りのトランジション"));
+  box.append(field("種類", selectInput(transition.kind, TRANSITION_KINDS, v => {
+    transition.kind = v;
+  })));
+  box.append(field("時間ms", numberInput(transition.durationMs, 0, 5000, v => {
+    transition.durationMs = v;
+  }, 50)));
+  box.append(field("色", colorInput(transition.color, v => { transition.color = v; })));
+}
+
 function renderProps() {
   const box = $("act-props");
   box.replaceChildren();
@@ -522,6 +577,7 @@ function renderProps() {
     // Canvas background is editable even with nothing selected.
     box.append(element("p", "act-editor__note", "パーツを選んでください。"));
     renderBackgroundFields(box);
+    renderSceneMotionFields(box);
     return;
   }
   const props = part.props;
@@ -541,6 +597,7 @@ function renderProps() {
   );
   box.append(xy, wh);
   renderBackgroundFields(box);
+  renderSceneMotionFields(box);
 
   if ("text" in props) {
     box.append(field("文字", variableArea(props.text, v => { props.text = v; })));
@@ -666,6 +723,12 @@ function renderProps() {
     box.append(field("速度：1文字あたりms（小さいほど速い）", numberInput(
       props.typeCharMs, 10, 500, v => { props.typeCharMs = v; }, 10
     )));
+    box.append(field("文字アニメーション", selectInput(props.textAnim, TEXT_ANIM_KINDS, v => {
+      props.textAnim = v;
+    })));
+    box.append(field("文字アニメ速度：1文字あたりms", numberInput(
+      props.textAnimCharMs, 10, 500, v => { props.textAnimCharMs = v; }, 10
+    )));
   }
 
   box.append(element("h3", "", "枠・影・発光"));
@@ -721,6 +784,24 @@ function renderProps() {
     part.animation.easing, ANIMATION_EASINGS.map(easing => [easing, easing]),
     v => { part.animation.easing = v; }
   )));
+
+  box.append(element("h3", "", "動き続けるアニメーション"));
+  box.append(field("種類", selectInput(part.motion.kind, MOTION_KINDS, v => {
+    part.motion.kind = v;
+  })));
+  box.append(field("振幅px（拡大縮小では強さ）", numberInput(
+    part.motion.amplitude, 0, 200, v => { part.motion.amplitude = v; }
+  )));
+  const motionRow = element("div", "act-editor__row");
+  motionRow.append(
+    field("周期ms", numberInput(part.motion.periodMs, 300, 30000, v => {
+      part.motion.periodMs = v;
+    }, 250)),
+    field("位相（度）", numberInput(part.motion.phaseDeg, -360, 360, v => {
+      part.motion.phaseDeg = v;
+    }, 15))
+  );
+  box.append(motionRow);
 
   const ops = element("div", "act-editor__ops");
   const opButton = (label, handler) => {

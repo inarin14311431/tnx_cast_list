@@ -1,8 +1,11 @@
 // Playback of the "custom" scene pattern (docs/ACT_SHOWCASE_SCENES.md section 8). Imported only by a showcase whose
 // composition names it, so other showcases load nothing more. Everything that can make a frame unusable is decided here
 // before the page draws anything: such a frame is turned back into pattern "a".
-import { CANVAS_HEIGHT, CANVAS_WIDTH, createVariableContext, resolveCustomScene, typeDurationMs } from "./act-layout-core.js?v=bd80c648";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=916359c1";
+import {
+  CANVAS_HEIGHT, CANVAS_WIDTH, cameraIsStill, createVariableContext, normalizeCamera,
+  normalizeTransition, resolveCustomScene, textAnimDurationMs
+} from "./act-layout-core.js?v=138d70ee";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=e09f7904";
 import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
 import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
 
@@ -19,13 +22,22 @@ export function resolveCustomComposition(data, scenes) {
   return { composition, layouts };
 }
 
-// How long the entrance animations of a layout take, in ms.
+// How long the entrance animations of a layout take, in ms. Continuous part
+// motion loops forever and does not count; the camera move and the entering
+// transition do, so a scene is not cut while they are still playing.
 export function animationLength(layout, context) {
-  return Math.max(0, ...layout.parts.filter(part => part.visible).map(part => {
-    const entrance = part.animation.kind === "none" ? 0 : part.animation.delayMs + part.animation.durationMs;
-    const typing = typeDurationMs(part, context);
-    return typing ? Math.max(entrance, part.animation.delayMs + typing) : entrance;
-  }));
+  const camera = normalizeCamera(layout.canvas.camera);
+  const transition = normalizeTransition(layout.canvas.transition);
+  return Math.max(
+    0,
+    cameraIsStill(camera) ? 0 : camera.delayMs + camera.durationMs,
+    transition.kind === "none" ? 0 : transition.durationMs,
+    ...layout.parts.filter(part => part.visible).map(part => {
+      const entrance = part.animation.kind === "none" ? 0 : part.animation.delayMs + part.animation.durationMs;
+      const typing = textAnimDurationMs(part, context);
+      return typing ? Math.max(entrance, part.animation.delayMs + typing) : entrance;
+    })
+  );
 }
 
 // One frame as a box holding the scaled canvas. The canvas stays hidden until play(), so no part is seen before its entrance.

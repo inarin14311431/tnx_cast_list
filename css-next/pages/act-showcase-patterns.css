@@ -510,6 +510,40 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   overflow: hidden;
 }
 
+/* The world holds background + parts so the scene camera (canvas.camera)
+   can zoom/pan/tilt them together; inert until the preview plays it. */
+.act-canvas__world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+
+/* The entering transition overlay (canvas.transition), above the world.
+   Hidden until played; the wipe panel is wider than the canvas so its
+   skewed edge crosses the whole frame. */
+.act-canvas__transition {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.act-transition--diagonal-wipe {
+  left: -20%;
+  right: -20%;
+}
+
+.act-transition--glitch {
+  background-image: repeating-linear-gradient(0deg,
+    transparent 0 8px, currentColor 8px 11px, transparent 11px 22px);
+  mix-blend-mode: screen;
+}
+
+.act-text__char {
+  display: inline-block;
+  white-space: pre;
+}
+
 .act-canvas__bg {
   position: absolute;
   inset: 0;

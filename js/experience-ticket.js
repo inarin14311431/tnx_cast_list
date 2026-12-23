@@ -1,4 +1,5 @@
 import { escapeHtml } from "./dom-escape.js?v=46402d5f";
+import { playerSignatureLines } from "./ruler-players.js?v=f53fbdc2";
 
 const historyList = document.querySelector("#act-history-list");
 
@@ -56,8 +57,14 @@ function readTicketData(record) {
     ruler,
     experience,
     character,
+    // an RL record is signed by the players: null on every other ticket
+    players: record.dataset.rulerPlayers === undefined ? null : playerSignatureLines(parsePlayers(record.dataset.rulerPlayers)),
     serial: `EXP-${number}`
   };
+}
+
+function parsePlayers(value) {
+  try { return JSON.parse(value); } catch { return []; }
 }
 
 function formatTicketDate(value) {
@@ -110,8 +117,7 @@ function openTicket(data) {
             <strong>${escapeHtml(data.character)}</strong>
           </div>
           <div class="experience-ticket__field experience-ticket__field--signature">
-            <span>ルーラーの署名 <small>RULER SIGNATURE</small></span>
-            <strong>${escapeHtml(data.ruler)}</strong>
+            ${signatureHtml(data)}
           </div>
         </section>
         <footer class="experience-ticket__footer">
@@ -131,6 +137,13 @@ function openTicket(data) {
   fitTicketValues(overlay);
   document.fonts?.ready?.then(() => fitTicketValues(overlay));
   overlay.querySelector("[data-save-ticket-png]")?.focus();
+}
+
+function signatureHtml(data) {
+  if (!data.players) return `<span>ルーラーの署名 <small>RULER SIGNATURE</small></span>
+            <strong>${escapeHtml(data.ruler)}</strong>`;
+  return `<span>プレイヤーの署名 <small>PLAYER SIGNATURE</small></span>
+            <ul class="experience-ticket__players">${data.players.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`;
 }
 
 function fitTicketValues(root) {
@@ -209,9 +222,17 @@ function drawTicketCanvas(ctx, data, width, height) {
   drawFitText(ctx, data.character, split + 38, 625, width - split - 86, 48, 24, "serif", "900");
   line(ctx, 0, 700, width, 700, 2, "#6f6259");
 
-  label(ctx, "ルーラーの署名", "RULER SIGNATURE", 58, 760);
-  ctx.textAlign = "right";
-  drawFitText(ctx, data.ruler, width - 60, 855, width - 120, 72, 34, "serif", "900", "right", "italic");
+  if (data.players) {
+    label(ctx, "プレイヤーの署名", "PLAYER SIGNATURE", 58, 760);
+    const column = (width - 116) / 3;
+    data.players.forEach((entry, index) => {
+      drawFitText(ctx, entry, 58 + (index % 3) * column, 826 + Math.floor(index / 3) * 62, column - 24, 40, 20, "serif", "700");
+    });
+  } else {
+    label(ctx, "ルーラーの署名", "RULER SIGNATURE", 58, 760);
+    ctx.textAlign = "right";
+    drawFitText(ctx, data.ruler, width - 60, 855, width - 120, 72, 34, "serif", "900", "right", "italic");
+  }
   ctx.textAlign = "left";
   line(ctx, 40, 912, width - 40, 912, 2, "#8e8075", true);
 

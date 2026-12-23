@@ -88,7 +88,7 @@ async function initialize() {
 async function applyCustomScenes(model, data) {
   if (!Object.values(model.scenes).includes(CUSTOM_PATTERN)) return;
   try {
-    const { prepareCustomScenes } = await import("./act-showcase-custom.js?v=d458f072");
+    const { prepareCustomScenes } = await import("./act-showcase-custom.js?v=7e4188dc");
     model.custom = prepareCustomScenes(data, model.scenes);
     model.scenes = model.custom.composition;
   } catch (error) {

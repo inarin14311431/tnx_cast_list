@@ -7,10 +7,18 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   PC_SLOT,
+  cameraIsStill,
+  cameraKeyframes,
   castForSlot,
   clipCssFor,
   cssColor,
+  effectiveTextAnim,
   keyframesFor,
+  motionKeyframes,
+  normalizeCamera,
+  normalizePartMotion,
+  normalizeTransition,
+  transitionKeyframes,
   normalizeImageUrl,
   normalizePortraitUrl,
   partFilter,
@@ -19,7 +27,7 @@ import {
   resolveVars,
   splitCharacters,
   typingMs
-} from "./act-layout-core.js?v=bd80c648";
+} from "./act-layout-core.js?v=138d70ee";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -321,8 +329,12 @@ export function renderLayout(stage, layout, context, options = {}) {
     background.kind === "gradient" ? background.from : background.value
   );
   stage.replaceChildren();
+  // The world holds the background and the parts so the scene camera can move
+  // them together; the transition overlay sits above it. In edit mode both
+  // are inert (no transform, overlay hidden), so dragging is unaffected.
+  const world = element(doc, "div", "act-canvas__world");
   const layer = backgroundLayer(doc, background);
-  if (layer) stage.append(layer);
+  if (layer) world.append(layer);
   const parts = [...layout.parts].sort((a, b) => a.z - b.z);
   for (const part of parts) {
     const node = createPartElement(part, context, {
@@ -330,20 +342,39 @@ export function renderLayout(stage, layout, context, options = {}) {
       selected: options.selectedId === part.id,
       doc
     });
-    if (node) stage.append(node);
+    if (node) world.append(node);
+  }
+  stage.append(world);
+  const transition = normalizeTransition(layout.canvas.transition);
+  if (transition.kind !== "none") {
+    const overlay = element(doc, "div", `act-canvas__transition act-transition--${transition.kind}`);
+    // the glitch draws its stripes in currentColor: a solid background of the same colour would hide them
+    if (transition.kind !== "glitch") overlay.style.backgroundColor = cssColor(transition.color);
+    overlay.style.color = cssColor(transition.color);
+    overlay.style.visibility = "hidden";
+    stage.append(overlay);
   }
 }
 
 // Plays the entrance animations of the visible parts already rendered in the
-// stage (preview mode). With reduced motion every part simply appears.
+// stage (preview mode), then each part's continuous motion, the scene camera
+// and the entering transition. With reduced motion every part simply
+// appears and nothing keeps moving.
 // Types a part's text spans one character at a time. The text not yet typed stays in the layout (hidden), so lines
 // do not move; a part that scrolls follows the last typed character. Stops by itself once the node leaves the page.
+function textRuns(node) {
+  const doc = node.ownerDocument;
+  return [...node.querySelectorAll(".act-text__content, .act-quote__speaker")].map(span => ({
+    span,
+    chars: splitCharacters(span.textContent),
+    doc
+  }));
+}
+
 function typeText(node, { delayMs, charMs }) {
   const body = node.querySelector(".act-part__body");
-  const doc = node.ownerDocument;
-  const view = doc.defaultView;
-  const runs = [...node.querySelectorAll(".act-text__content, .act-quote__speaker")].map(span => {
-    const chars = splitCharacters(span.textContent);
+  const view = node.ownerDocument.defaultView;
+  const runs = textRuns(node).map(({ span, chars, doc }) => {
     const typed = element(doc, "span", "act-text__typed");
     const rest = element(doc, "span", "act-text__rest", chars.join(""));
     span.replaceChildren(typed, rest);
@@ -372,14 +403,126 @@ function typeText(node, { delayMs, charMs }) {
   view.requestAnimationFrame(frame);
 }
 
+const SCRAMBLE_GLYPHS = "アイウエオカキクケコサシスセソタチツテト0123456789#%&@$*+=<>";
+
+// Scramble: characters settle one by one from the left; the unsettled tail
+// flickers through random glyphs. Whitespace and line breaks stay put, so
+// the layout does not move. The final text is restored exactly.
+function scrambleText(node, { delayMs, charMs }) {
+  const view = node.ownerDocument.defaultView;
+  const runs = textRuns(node);
+  const total = runs.reduce((sum, run) => sum + run.chars.length, 0);
+  if (!total) return;
+  const step = typingMs(total, charMs) / total;
+  const start = view.performance.now() + delayMs;
+  const frame = now => {
+    if (!node.isConnected) return;
+    let settled = Math.min(total, Math.max(0, Math.floor((now - start) / step)));
+    const done = settled === total;
+    for (const run of runs) {
+      const count = Math.min(settled, run.chars.length);
+      settled -= count;
+      run.span.textContent = run.chars.map((char, index) => {
+        if (index < count || /\s/.test(char)) return char;
+        return SCRAMBLE_GLYPHS[Math.floor(Math.random() * SCRAMBLE_GLYPHS.length)];
+      }).join("");
+    }
+    if (!done) view.requestAnimationFrame(frame);
+  };
+  view.requestAnimationFrame(frame);
+}
+
+// Stagger: each character bounces or slides in, offset by charMs. Characters
+// keep their places (inline-block spans), so lines do not move.
+function staggerText(node, { delayMs, charMs, kind }) {
+  const runs = textRuns(node);
+  const total = runs.reduce((sum, run) => sum + run.chars.length, 0);
+  if (!total) return [];
+  const step = typingMs(total, charMs) / total;
+  const animations = [];
+  let index = 0;
+  for (const run of runs) {
+    // a line break stays a break: inside an inline-block it would not break the line
+    const nodes = run.chars.map(char => (char === "\n"
+      ? element(run.doc, "br")
+      : element(run.doc, "span", "act-text__char", char === " " ? "\u00a0" : char)));
+    run.span.replaceChildren(...nodes);
+    for (const span of nodes) {
+      if (span.tagName !== "BR" && typeof span.animate === "function") {
+        animations.push(span.animate(
+          kind === "stagger-bounce"
+            ? [
+              { opacity: 0, transform: "translateY(0.55em)" },
+              { opacity: 1, transform: "translateY(-0.16em)", offset: 0.62 },
+              { opacity: 1, transform: "translateY(0)" }
+            ]
+            : [
+              { opacity: 0, transform: "translateX(0.7em)" },
+              { opacity: 1, transform: "translateX(0)" }
+            ],
+          {
+            delay: delayMs + index * step,
+            duration: Math.max(180, step * 5),
+            easing: "ease-out",
+            fill: "backwards"
+          }
+        ));
+      }
+      index += 1;
+    }
+  }
+  return animations;
+}
+
 export function playLayoutPreview(stage, layout, context, { reducedMotion = false } = {}) {
   const animations = [];
+  const camera = normalizeCamera(layout.canvas.camera);
+  const world = stage.querySelector(".act-canvas__world");
+  const framing = cameraKeyframes(camera);
+  if (world && framing.length) {
+    if (cameraIsStill(camera)) {
+      // a fixed framing is composition, not movement: applied with reduced motion too
+      world.style.transform = framing[0].transform;
+    } else if (!reducedMotion && typeof world.animate === "function") {
+      animations.push(world.animate(framing, {
+        delay: camera.delayMs,
+        duration: Math.max(1, camera.durationMs),
+        easing: camera.easing,
+        fill: "both"
+      }));
+    }
+  }
+  if (!reducedMotion) {
+    const transition = normalizeTransition(layout.canvas.transition);
+    const overlay = stage.querySelector(".act-canvas__transition");
+    if (overlay && transition.kind !== "none" && typeof overlay.animate === "function") {
+      overlay.style.visibility = "";
+      const animation = overlay.animate(transitionKeyframes(transition), {
+        duration: Math.max(1, transition.durationMs),
+        easing: "ease-out",
+        fill: "both"
+      });
+      animation.finished.then(() => { overlay.style.visibility = "hidden"; }).catch(() => {});
+      animations.push(animation);
+    }
+  }
   for (const part of layout.parts) {
     if (!part.visible) continue;
     if (partIsEmpty(part, context) && part.props.hideIfEmpty) continue;
     const node = stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
     if (!node || typeof node.animate !== "function") continue;
-    if (part.props.typewriter && !reducedMotion) typeText(node, { delayMs: part.animation.delayMs, charMs: part.props.typeCharMs });
+    if (!reducedMotion) {
+      const textAnim = effectiveTextAnim(part);
+      if (textAnim === "typewriter") {
+        typeText(node, { delayMs: part.animation.delayMs, charMs: part.props.typeCharMs });
+      } else if (textAnim === "scramble") {
+        scrambleText(node, { delayMs: part.animation.delayMs, charMs: part.props.textAnimCharMs });
+      } else if (textAnim === "stagger-bounce" || textAnim === "stagger-slide") {
+        animations.push(...staggerText(node, {
+          delayMs: part.animation.delayMs, charMs: part.props.textAnimCharMs, kind: textAnim
+        }));
+      }
+    }
     animations.push(node.animate(
       keyframesFor(reducedMotion ? "none" : part.animation.kind, part.props),
       {
@@ -389,6 +532,18 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
         fill: "backwards"
       }
     ));
+    // Continuous motion starts as the entrance ends, so the two transforms
+    // never fight; it then loops until the scene is replaced.
+    const motion = normalizePartMotion(part.motion);
+    if (!reducedMotion && motion.kind !== "none") {
+      animations.push(node.animate(motionKeyframes(part), {
+        delay: part.animation.delayMs + part.animation.durationMs,
+        duration: motion.periodMs,
+        // the frames already follow a sine; easing each cycle again would slow it down at every loop point
+        easing: "linear",
+        iterations: Infinity
+      }));
+    }
   }
   return animations;
 }
