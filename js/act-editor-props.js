@@ -6,8 +6,8 @@ import {
   CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, ASSIGN_LOOKS, FONT_KINDS, LINEUP_LOOKS, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
   PART_TYPES, PC_SLOT, SHAPE_KINDS, TEXT_ANIM_KINDS, TEXT_PART_TYPES, TRANSITION_KINDS, WRITING_MODES, clampNumber,
   createPart
-} from "./act-layout-core.js?v=dcbcf6d2";
-import { element } from "./act-editor-fields.js?v=74a3856b";
+} from "./act-layout-core.js?v=8c45e880";
+import { element } from "./act-editor-fields.js?v=20ebc335";
 
 export const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 

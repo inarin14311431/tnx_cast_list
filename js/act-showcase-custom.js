@@ -4,10 +4,9 @@
 import {
   CANVAS_HEIGHT, CANVAS_WIDTH, cameraIsStill, createVariableContext, normalizeCamera,
   blockDurationMs, normalizeTransition, partIsEmpty, partPhase, resolveCustomScene, textAnimDurationMs
-} from "./act-layout-core.js?v=dcbcf6d2";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=410138d1";
+} from "./act-layout-core.js?v=8c45e880";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=9c58ee2b";
 import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
 
 // The composition with every unusable custom frame turned into "a", and the validated layouts of the others. Pure.
 export function resolveCustomComposition(data, scenes) {
@@ -52,13 +51,6 @@ function createView(layout, context, className) {
   canvas.className = "act-custom__canvas";
   canvas.style.visibility = "hidden";
   renderLayout(canvas, layout, context, { mode: "preview" });
-  // the crop chosen for a portrait travels in its URL, as on the other showcase screens
-  for (const image of canvas.querySelectorAll(".act-cast__image")) {
-    const url = image.getAttribute("src");
-    image.style.objectPosition = getImageObjectPosition(url);
-    image.style.transformOrigin = getImageTransformOrigin(url);
-    image.style.transform = `scale(${getImageScale(url)})`;
-  }
   view.append(canvas);
   new ResizeObserver(() => {
     const scale = Math.min(view.clientWidth / CANVAS_WIDTH, view.clientHeight / CANVAS_HEIGHT);

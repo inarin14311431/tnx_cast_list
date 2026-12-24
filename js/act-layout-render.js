@@ -29,8 +29,8 @@ import {
   splitCharacters,
   textAnimDurationMs,
   typingMs
-} from "./act-layout-core.js?v=dcbcf6d2";
-import { fillBlock, playBlock } from "./act-layout-blocks.js?v=d4553dc2";
+} from "./act-layout-core.js?v=8c45e880";
+import { fillBlock, playBlock, applyImageFocus } from "./act-layout-blocks.js?v=74f0aab3";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -107,6 +107,7 @@ function castFace(doc, cast, props) {
     const img = element(doc, "img", "act-cast__image");
     img.src = imageUrl;
     img.alt = "";
+    applyImageFocus(img, imageUrl);
     face.append(img);
   } else {
     face.append(element(doc, "span", "act-cast__glyph", cast ? "👤" : "？"));

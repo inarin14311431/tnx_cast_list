@@ -5,7 +5,7 @@ import { planShowcaseRestore, findArchiveCast, isArchiveSerial } from "./showcas
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
 import { splitSavedFullName } from "./showcase-copy-source.js?v=8c89fbcc";
 import { splitReading } from "./act-poster-layout.js?v=5a310964";
-import { formatCustomScenesField } from "./showcase-custom-scenes.js?v=dadac722";
+import { formatCustomScenesField } from "./showcase-custom-scenes.js?v=fdcf089c";
 import { formatSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 
 const MAX_CASTS = 6;

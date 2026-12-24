@@ -40,7 +40,7 @@ async function initializeShowcaseGenerator() {
     // Before the guest bridge and the publisher: a publish click generates the HTML first, then reaches them.
     await import("./showcase-publish-flow.js?v=f06815e0");
     await import("./showcase-guest-publish-bridge.js?v=809b92f6");
-    await import("./showcase-dynamic-publish-v3.js?v=5e9a71e0");
+    await import("./showcase-dynamic-publish-v3.js?v=283df8e6");
     await import("./showcase-publish-result.js?v=f0d345db");
     await import("./showcase-publish-url-canonicalizer.js?v=d365d9fd");
     document.documentElement.dataset.showcaseGeneratorState = "ready";
@@ -65,10 +65,10 @@ async function initializeShowcaseGenerator() {
 
   try {
     await import("./showcase-output-normalizer.js?v=cea76d1b");
-    await import("./showcase-scene-selector.js?v=11723f4e");
-    await import("./showcase-edit-restore.js?v=e54512a4");
+    await import("./showcase-scene-selector.js?v=93db9150");
+    await import("./showcase-edit-restore.js?v=6a43e056");
     // After the restore: the copy fills the rows with its helpers (the same module instance).
-    await import("./showcase-copy-from-public.js?v=86e1c6cb");
+    await import("./showcase-copy-from-public.js?v=b3c388fc");
     await import("./showcase-delete.js?v=3f62ca3a");
     await import("./showcase-owned-list.js?v=71944577");
   } catch (error) {
