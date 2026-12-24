@@ -1,5 +1,5 @@
 // Ready-made layouts to start a custom frame from, close to patterns A and B (not identical). Pure data.
-import { createLayout, createPart } from "./act-layout-core.js?v=dcbcf6d2";
+import { createLayout, createPart } from "./act-layout-core.js?v=8c45e880";
 
 const part = (type, x, y, w, h, props = {}, more = {}) => ({
   ...createPart(type, { x, y, props, animation: more.animation }), w, h, ...(more.phase === 2 ? { phase: 2 } : {})
@@ -164,11 +164,16 @@ export const TEMPLATES = Object.freeze({
     {
       id: "c", label: "C 映画の予告編（本日公開）",
       build: () => cinema([
+        effect(190, -250, 900, 900, "ring", { color: GOLD, opacity: 0.14 }),
+        effect(0, 82, 1280, 556, "sparkle", { color: GOLD, opacity: 0.16, loop: "sparkle-drift" }),
         vignette(),
-        serif(60, 104, 1160, 96, "{{act.title}}", 60, { fontWeight: 900, letterSpacing: 8 }, fade(200, 1800)),
-        rect(540, 214, 200, 1, GOLD, fade(900)),
-        cinemaLineup(140, 236, 1000, 330, 1200),
-        serif(140, 582, 1000, 30, "RULER　{{act.ruler}}　／　TOKYO N◎VA THE AXLERATION", 15, { color: DIM, letterSpacing: 5 }, fade(2000))
+        serif(240, 90, 800, 24, "TOKYO N◎VA THE AXLERATION", 13, { color: DIM, letterSpacing: 10 }, fade(100)),
+        serif(60, 114, 1160, 92, "{{act.title}}", 60, { fontWeight: 900, letterSpacing: 8, gradientText: true, gradientColor: GOLD, textAnim: "converge", textAnimCharMs: 120 }, fade(300, 600)),
+        rect(150, 218, 370, 1, GOLD, fade(1100)),
+        serif(520, 205, 240, 28, "NOW SHOWING", 14, { color: GOLD, letterSpacing: 8 }, fade(1300)),
+        rect(760, 218, 370, 1, GOLD, fade(1100)),
+        part("block", 90, 242, 1100, 350, { kind: "cast-lineup", look: "poster", accentColor: GOLD, staggerMs: 320 }, fade(1500, 900, "slide-up")),
+        serif(140, 602, 1000, 28, "RULER　{{act.ruler}}", 17, { letterSpacing: 6 }, fade(2600))
       ])
     }
   ],

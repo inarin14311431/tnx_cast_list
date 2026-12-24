@@ -1195,6 +1195,33 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   font-size: clamp(10px, 4cqw, 16px);
 }
 
+/* the poster look: each portrait fills its column, the name lies over the foot of the picture */
+.act-lineup--poster .act-lineup__item {
+  position: relative;
+  justify-content: flex-end;
+  overflow: hidden;
+  border: 1px solid currentColor;
+}
+
+.act-lineup--poster .act-lineup__portrait {
+  position: absolute;
+  inset: 0;
+}
+
+.act-lineup--poster .act-lineup__who {
+  position: relative;
+  width: 100%;
+  padding: 14cqh 4cqw 3cqh;
+  background: linear-gradient(transparent, color-mix(in srgb, black 82%, transparent) 55%);
+  color: white;
+  text-align: center;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", serif;
+}
+
+.act-lineup--poster .act-lineup__style {
+  font-size: clamp(10px, 4cqw, 16px);
+}
+
 /* a wide box: portrait on the left, name and cards beside it */
 @container (min-aspect-ratio: 13 / 10) {
   .act-assign {

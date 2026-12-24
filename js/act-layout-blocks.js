@@ -1,12 +1,20 @@
 // The blocks of the custom pattern (part type "block"): DOM and playback. A block draws itself to fit its own box
 // (container query units in the CSS), and at rest shows its final state: that is what the editor and reduced motion see.
-import { ASSIGN_TIMING, LINEUP_ENTER_MS, PC_SLOT, bootLogLines, castForSlot, cssColor, lineupCasts, lineupColumns, normalizePortraitUrl } from "./act-layout-core.js?v=dcbcf6d2";
+import { ASSIGN_TIMING, LINEUP_ENTER_MS, PC_SLOT, bootLogLines, castForSlot, cssColor, lineupCasts, lineupColumns, normalizePortraitUrl } from "./act-layout-core.js?v=8c45e880";
+import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// The position and zoom chosen for a portrait on the character sheet travel in its URL.
+export function applyImageFocus(img, url) {
+  img.style.objectPosition = getImageObjectPosition(url);
+  img.style.transformOrigin = getImageTransformOrigin(url);
+  img.style.transform = `scale(${getImageScale(url)})`;
 }
 
 function portraitOf(doc, cast, className) {
@@ -16,6 +24,7 @@ function portraitOf(doc, cast, className) {
     const img = element(doc, "img", "act-cast__image");
     img.src = imageUrl;
     img.alt = "";
+    applyImageFocus(img, imageUrl);
     portrait.append(img);
   } else {
     portrait.append(element(doc, "span", "act-cast__glyph", cast ? "👤" : "？"));

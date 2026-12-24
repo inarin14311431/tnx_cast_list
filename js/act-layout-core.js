@@ -399,7 +399,7 @@ export const PART_TYPES = Object.freeze({
 });
 
 export const BLOCK_KINDS = Object.freeze([["assign-reveal", "割り当て公開"], ["cast-lineup", "キャスト一覧"], ["boot-log", "起動ログ"]]);
-export const LINEUP_LOOKS = Object.freeze([["card", "カード"], ["circle", "丸い肖像"], ["cinema", "映画風"]]);
+export const LINEUP_LOOKS = Object.freeze([["card", "カード"], ["circle", "丸い肖像"], ["cinema", "映画風"], ["poster", "ポスター"]]);
 export const LINEUP_ENTER_MS = 500;
 
 // The lines a boot-log block types: its own (a line with an empty variable is left out), or the facts of the act as
