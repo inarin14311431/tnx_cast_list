@@ -1,6 +1,6 @@
 // The blocks of the custom pattern (part type "block"): DOM and playback. A block draws itself to fit its own box
 // (container query units in the CSS), and at rest shows its final state: that is what the editor and reduced motion see.
-import { ASSIGN_TIMING, LINEUP_ENTER_MS, PC_SLOT, bootLogLines, castForSlot, cssColor, lineupCasts, lineupColumns, normalizePortraitUrl } from "./act-layout-core.js?v=348572c6";
+import { ASSIGN_TIMING, LINEUP_ENTER_MS, PC_SLOT, bootLogLines, castForSlot, cssColor, lineupCasts, lineupColumns, normalizePortraitUrl } from "./act-layout-core.js?v=dcbcf6d2";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -105,6 +105,7 @@ export function fillBlock(doc, body, part, context) {
   }
   const cast = castForSlot(props.slot, context);
   const block = element(doc, "div", "act-assign");
+  if (props.look === "cinema") block.classList.add("act-assign--cinema");
   block.dataset.step = "assigned";
   block.style.color = cssColor(props.accentColor);
 

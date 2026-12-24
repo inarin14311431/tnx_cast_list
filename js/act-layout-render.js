@@ -29,8 +29,8 @@ import {
   splitCharacters,
   textAnimDurationMs,
   typingMs
-} from "./act-layout-core.js?v=348572c6";
-import { fillBlock, playBlock } from "./act-layout-blocks.js?v=a022e55b";
+} from "./act-layout-core.js?v=dcbcf6d2";
+import { fillBlock, playBlock } from "./act-layout-blocks.js?v=d4553dc2";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -64,7 +64,10 @@ function applyFrameAndShadow(node, props) {
 // Text effects of title/text/badge/quote. Stroke/writing-mode/spacing/italic
 // go on the body (they inherit); a gradient fill goes on each text span, so a
 // badge keeps its pill background and a quote's speaker gets its own gradient.
+const SERIF_STACK = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", serif';
+
 function applyTextEffects(body, spans, props) {
+  if (props.font === "serif") body.style.fontFamily = SERIF_STACK;
   if (props.textStrokeWidth > 0) {
     body.style.webkitTextStroke = `${props.textStrokeWidth}px ${cssColor(props.textStrokeColor)}`;
   }
