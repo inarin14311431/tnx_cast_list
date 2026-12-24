@@ -2,7 +2,7 @@
 // The hero is the casts side by side as equal vertical bands under the act name; under it come a credits strip, the trailer, one
 // card per cast (the handout, styles and data of that cast) and one card per guest (portrait, persona style, data, tagline, summary). See docs/ACT_SHOWCASE_SCENES.md section 6 #7 (5th pattern: finale).
 import { roleForCast } from "./act-showcase-visual-caption.js?v=47f6e034";
-import { splitCastName } from "./act-showcase-handout-fields.js?v=991c7b8e";
+import { splitCastName } from "./act-showcase-handout-fields.js?v=c3c45f7d";
 import { formatShowcaseHandle, normalizeShowcaseDisplayQuotes, stripOuterDisplayQuotes } from "./showcase-display-format.js?v=728d9084";
 
 const clean = value => String(value ?? "").replace(/\s+/g, " ").trim();
