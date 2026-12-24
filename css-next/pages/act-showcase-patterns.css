@@ -1137,6 +1137,64 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   opacity: 0;
 }
 
+/* the cinema look: a poster portrait, serif names, styles as a single credit line */
+.act-assign--cinema,
+.act-lineup--cinema {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", serif;
+}
+
+.act-assign--cinema .act-assign__portrait {
+  width: min(78cqw, 48cqh);
+  aspect-ratio: 3 / 4;
+  border-width: 1px;
+  border-radius: 0;
+}
+
+.act-assign--cinema .act-assign__who {
+  color: inherit;
+}
+
+.act-assign--cinema .act-assign__name {
+  letter-spacing: 0.12em;
+}
+
+.act-assign--cinema .act-assign__cards {
+  gap: 0;
+}
+
+.act-assign--cinema .act-assign__card {
+  flex: 0 1 auto;
+  min-width: 22cqw;
+  height: max(32px, 6cqh);
+}
+
+.act-assign--cinema .act-assign__card + .act-assign__card {
+  border-left: 1px solid currentColor;
+}
+
+.act-assign--cinema .act-assign__card-front {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 400;
+}
+
+.act-assign--cinema .act-assign__card-back {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.act-lineup--cinema .act-lineup__item {
+  padding: 0 0 8px;
+  border-bottom: 1px solid currentColor;
+}
+
+.act-lineup--cinema .act-lineup__style {
+  font-size: clamp(10px, 4cqw, 16px);
+}
+
 /* a wide box: portrait on the left, name and cards beside it */
 @container (min-aspect-ratio: 13 / 10) {
   .act-assign {

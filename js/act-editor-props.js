@@ -3,11 +3,11 @@
 
 import {
   ANIMATION_EASINGS, ANIMATION_KINDS, BACKGROUND_KINDS, BLEND_MODES, BLOCK_KINDS, CANVAS_HEIGHT, CANVAS_WIDTH, CAST_PATTERNS,
-  CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, LINEUP_LOOKS, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
+  CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, ASSIGN_LOOKS, FONT_KINDS, LINEUP_LOOKS, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
   PART_TYPES, PC_SLOT, SHAPE_KINDS, TEXT_ANIM_KINDS, TEXT_PART_TYPES, TRANSITION_KINDS, WRITING_MODES, clampNumber,
   createPart
-} from "./act-layout-core.js?v=348572c6";
-import { element } from "./act-editor-fields.js?v=35a0b0b3";
+} from "./act-layout-core.js?v=dcbcf6d2";
+import { element } from "./act-editor-fields.js?v=74a3856b";
 
 export const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 
@@ -20,7 +20,7 @@ const isText = part => TEXT_PART_TYPES.includes(part.type);
 export const PART_CATEGORIES = Object.freeze([
   { id: "basic", label: "基本", open: true },
   { id: "content", label: "内容", open: true },
-  { id: "look", label: "見た目", open: true, keys: ["color", "barColor", "backgroundColor", "fontSize", "fontWeight", "align", "lineHeight", "opacity", "thickness", "radius", "accentColor", ...CAST_TOGGLES] },
+  { id: "look", label: "見た目", open: true, keys: ["color", "barColor", "backgroundColor", "fontSize", "font", "look", "fontWeight", "align", "lineHeight", "opacity", "thickness", "radius", "accentColor", ...CAST_TOGGLES] },
   { id: "textFx", label: "文字効果", applies: isText, keys: ["textStrokeWidth", "textStrokeColor", "gradientText", "gradientColor", "writingMode", "letterSpacing", "italic"] },
   { id: "textMotion", label: "文字の動き", applies: isText, keys: ["typewriter", "typeCharMs", "typeMaxMs", "cursor", "textAnim", "textAnimCharMs"] },
   { id: "frame", label: "枠・影・発光", keys: ["frameStyle", "frameColor", "shadowBlur", "shadowColor", "glow", "hideIfEmpty"] },
@@ -239,6 +239,9 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       }
       if (part.type === "block" && props.kind === "assign-reveal") {
         box.append(
+          field("見せ方", selectInput(props.look || "standard", ASSIGN_LOOKS, v => {
+            if (v === "cinema") props.look = v; else delete props.look;
+          })),
           field("検索している時間ms", numberInput(props.searchMs, 0, 5000, v => { props.searchMs = v; }, 100)),
           field("スタイルカード", checkInput(props.showStyleCards, v => { props.showStyleCards = v; })),
           field("プレイヤー名表示", checkInput(props.showPlayer, v => { props.showPlayer = v; }))
@@ -283,6 +286,11 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       if ("barColor" in props) box.append(field("バーの色", colorInput(props.barColor, v => { props.barColor = v; })));
       if ("accentColor" in props) box.append(field("アクセント色", colorInput(props.accentColor, v => { props.accentColor = v; })));
       if ("fontSize" in props) box.append(field("文字サイズ", numberInput(props.fontSize, 10, 160, v => { props.fontSize = v; })));
+      if ("fontSize" in props) {
+        box.append(field("書体", selectInput(props.font || "gothic", FONT_KINDS, v => {
+          if (v === "serif") props.font = v; else delete props.font;
+        })));
+      }
       if ("fontWeight" in props) {
         box.append(field("太さ", selectInput(
           String(props.fontWeight),

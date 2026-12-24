@@ -3,7 +3,7 @@ import { withRequestTimeout } from "./async-timeout.js?v=526a0b5a";
 import { resolveCastNumber } from "./showcase-cast-number.js?v=944a948e";
 import { playersFromShowcaseCasts, syncRulerPlayers } from "./ruler-players.js?v=f53fbdc2";
 import { syncActCastOrders } from "./showcase-cast-order-sync.js?v=e989578b";
-import { parseCustomScenesField } from "./showcase-custom-scenes.js?v=44bf9723";
+import { parseCustomScenesField } from "./showcase-custom-scenes.js?v=dadac722";
 import { parseSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 
 const preview = document.querySelector("#showcase-preview");

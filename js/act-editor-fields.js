@@ -1,7 +1,7 @@
 // Form controls of the free-layout editor (js/act-editor.js). Every change goes through `commit`, which records the history
 // and renders again.
 
-import { clampNumber, normalizeColor, resolveColor, resolveVars } from "./act-layout-core.js?v=348572c6";
+import { clampNumber, normalizeColor, resolveColor, resolveVars } from "./act-layout-core.js?v=dcbcf6d2";
 
 export function element(tag, className, text) {
   const node = document.createElement(tag);

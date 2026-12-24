@@ -2,7 +2,7 @@
 // { frame: layout } as JSON, and publishing / restoring read and write that field only. A frame whose pattern is "custom" gets a
 // button that opens the free-layout editor (act-editor.html?embed=1) in a dialog; the two pages talk with postMessage.
 // A stored layout is kept as it was written (also one this script cannot read) until the writer replaces it in the editor.
-import { normalizeLayout } from "./act-layout-core.js?v=348572c6";
+import { normalizeLayout } from "./act-layout-core.js?v=dcbcf6d2";
 import { CUSTOM_PATTERN, SCENE_FRAMES, parseSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 
 export function normalizeCustomScenes(value) {

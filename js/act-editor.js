@@ -46,16 +46,16 @@ import {
   lineupCasts,
   handoutValues,
   partPhase
-} from "./act-layout-core.js?v=348572c6";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aa33f266";
+} from "./act-layout-core.js?v=dcbcf6d2";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=410138d1";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=911b2ec2";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=11723f4e";
 import { supabase } from "./supabase-client.js";
-import { TEMPLATES } from "./act-layout-templates.js?v=fc748315";
-import { animationLength } from "./act-showcase-custom.js?v=19f0f6fd";
-import { createCastAssignment } from "./act-editor-casts.js?v=f1ee9d17";
-import { createFields, element } from "./act-editor-fields.js?v=35a0b0b3";
-import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=a0c31443";
+import { TEMPLATES } from "./act-layout-templates.js?v=4ba07c7f";
+import { animationLength } from "./act-showcase-custom.js?v=dca3efe7";
+import { createCastAssignment } from "./act-editor-casts.js?v=d2bb6d1d";
+import { createFields, element } from "./act-editor-fields.js?v=74a3856b";
+import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=11cfdf64";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
 const STORAGE_KEY = "tnx-act-layout-editor-v1";

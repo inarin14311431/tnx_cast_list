@@ -18,7 +18,7 @@ import { bootLines } from "./act-showcase-loading-b.js?v=3bee12f5";
 export const LAYOUT_VERSION = 1;
 export const CANVAS_WIDTH = 1280;
 export const CANVAS_HEIGHT = 720;
-export const MAX_PARTS = 10;
+export const MAX_PARTS = 30;
 export const MAX_CAST_PARTS = 6;
 export const MAX_CAST_SLOTS = 6;
 export const HISTORY_LIMIT = 50;
@@ -122,6 +122,10 @@ export function normalizePortraitUrl(value) {
 
 export const ALIGNS = Object.freeze(["left", "center", "right"]);
 export const FONT_WEIGHTS = Object.freeze([400, 700, 800, 900]);
+// props.font of a text part: stored only when it is not the default.
+export const FONT_KINDS = Object.freeze([["gothic", "ゴシック"], ["serif", "明朝"]]);
+// props.look of an assign-reveal block: stored only when it is not the default.
+export const ASSIGN_LOOKS = Object.freeze([["standard", "標準"], ["cinema", "映画風"]]);
 export const DECORATION_SHAPES = Object.freeze(["bar", "line", "frame"]);
 export const IMAGE_FITS = Object.freeze(["cover", "contain"]);
 export const FRAME_STYLES = Object.freeze([
@@ -192,7 +196,8 @@ export const SHAPE_KINDS = Object.freeze([
   ["parallelogram", "平行四辺形"],
   ["arrow", "矢印"],
   ["star", "星"],
-  ["hexagon", "六角形"]
+  ["hexagon", "六角形"],
+  ["rectangle", "四角形"]
 ]);
 // Safe mix-blend-mode values (props.blendMode).
 export const BLEND_MODES = Object.freeze([
@@ -366,7 +371,7 @@ export const PART_TYPES = Object.freeze({
   },
   shape: {
     label: "図形",
-    min: [40, 40],
+    min: [1, 1],
     size: [240, 240],
     defaults: () => ({ shape: "triangle", color: themeColor("cyan"), opacity: 0.9 })
   },
@@ -394,7 +399,7 @@ export const PART_TYPES = Object.freeze({
 });
 
 export const BLOCK_KINDS = Object.freeze([["assign-reveal", "割り当て公開"], ["cast-lineup", "キャスト一覧"], ["boot-log", "起動ログ"]]);
-export const LINEUP_LOOKS = Object.freeze([["card", "カード"], ["circle", "丸い肖像"]]);
+export const LINEUP_LOOKS = Object.freeze([["card", "カード"], ["circle", "丸い肖像"], ["cinema", "映画風"]]);
 export const LINEUP_ENTER_MS = 500;
 
 // The lines a boot-log block types: its own (a line with an empty variable is left out), or the facts of the act as
@@ -754,6 +759,7 @@ function normalizeProps(type, rawProps) {
       ? Number(raw.fontWeight)
       : defaults.fontWeight;
   }
+  if ("fontSize" in defaults && raw.font === "serif") props.font = "serif";
   if ("align" in defaults) props.align = enumValue(raw.align, ALIGNS, defaults.align);
   if ("lineHeight" in defaults) {
     props.lineHeight = clampNumber(raw.lineHeight ?? defaults.lineHeight, 1, 3);
@@ -813,6 +819,7 @@ function normalizeProps(type, rawProps) {
       : Math.round(clampNumber(raw.slot, 1, MAX_CAST_SLOTS));
     props.searchMs = clampNumber(raw.searchMs ?? defaults.searchMs, 0, 5000);
     props.showStyleCards = raw.showStyleCards !== false;
+    if (raw.look === "cinema") props.look = "cinema";
   }
   if (type === "quote") props.speaker = textValue(raw.speaker ?? defaults.speaker, 500);
   if (type === "effect") {
