@@ -11,6 +11,9 @@
 
 import { CUSTOM_PATTERN, SCENE_FRAMES, SCENE_PATTERNS } from "./act-showcase-scenes.js?v=a4f64116";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
+import { handoutProse, parsePackedFields } from "./act-showcase-handout-fields.js?v=c3c45f7d";
+import { roleForCast } from "./act-showcase-visual-caption.js?v=47f6e034";
+import { bootLines } from "./act-showcase-loading-b.js?v=3bee12f5";
 
 export const LAYOUT_VERSION = 1;
 export const CANVAS_WIDTH = 1280;
@@ -210,7 +213,8 @@ export const LOOP_KINDS = Object.freeze([
   ["scan-flow", "走査帯が流れる"],
   ["sparkle-drift", "粒子が漂う"],
   ["neon-flicker", "ネオン明滅"],
-  ["pulse", "脈動"]
+  ["pulse", "脈動"],
+  ["sheen", "光が横切る"]
 ]);
 export const WRITING_MODES = Object.freeze([
   ["horizontal", "横組み"],
@@ -234,7 +238,8 @@ export const TEXT_ANIM_KINDS = Object.freeze([
   ["none", "なし（1文字ずつ表示の設定に従う）"],
   ["scramble", "スクランブル"],
   ["stagger-bounce", "1文字ずつ跳ねる"],
-  ["stagger-slide", "1文字ずつスライド"]
+  ["stagger-slide", "1文字ずつスライド"],
+  ["converge", "字間が締まる"]
 ]);
 // How a custom scene enters (canvas.transition), played over the canvas.
 export const TRANSITION_KINDS = Object.freeze([
@@ -293,6 +298,8 @@ function textEffectProps() {
     italic: false,
     typewriter: false,
     typeCharMs: 60,
+    typeMaxMs: 30000,
+    cursor: false,
     textAnim: "none",
     textAnimCharMs: 60
   };
@@ -371,8 +378,54 @@ export const PART_TYPES = Object.freeze({
       kind: "neon-frame", color: themeColor("pink"), opacity: 0.85,
       loop: "none", loopDurationMs: 4000
     })
+  },
+  // A ready-made piece of a scene: props.kind says which (BLOCK_KINDS). It draws itself to fit its own box.
+  block: {
+    label: "演出ブロック",
+    min: [320, 320],
+    size: [480, 600],
+    // each kind has its own props
+    defaults: kind => (kind === "boot-log"
+      ? { kind, lines: "", durationMs: 2400, color: themeColor("cyan"), barColor: themeColor("pink") }
+      : kind === "cast-lineup"
+      ? { kind, look: "card", accentColor: themeColor("gold"), showName: true, showStyle: true, showPlayer: false, staggerMs: 200 }
+      : { kind: "assign-reveal", slot: PC_SLOT, accentColor: themeColor("gold"), searchMs: 1000, showStyleCards: true, showPlayer: false })
   }
 });
+
+export const BLOCK_KINDS = Object.freeze([["assign-reveal", "割り当て公開"], ["cast-lineup", "キャスト一覧"], ["boot-log", "起動ログ"]]);
+export const LINEUP_LOOKS = Object.freeze([["card", "カード"], ["circle", "丸い肖像"]]);
+export const LINEUP_ENTER_MS = 500;
+
+// The lines a boot-log block types: its own (a line with an empty variable is left out), or the facts of the act as
+// pattern B logs them.
+export function bootLogLines(part, context) {
+  if (part.props.lines.trim()) {
+    return part.props.lines.split(/\r?\n/).map(line => resolveVars(line, context)).filter(line => !line.empty).map(line => line.text);
+  }
+  return context?.boot || bootLines({
+    actName: context?.act?.title,
+    rulerName: context?.act?.ruler,
+    casts: (context?.casts || []).filter(Boolean).map(cast => ({ fullName: cast.title ? `“${cast.title}” ${cast.name}` : cast.name }))
+  });
+}
+
+// The casts a cast-lineup block shows: the assigned ones of CAST1..6, in order.
+export const lineupCasts = context => (context?.casts || []).filter(Boolean);
+
+// The number of columns that gives each of `count` portraits (about 3:4) the most room in a w x h box.
+export function lineupColumns(count, w, h) {
+  let best = 1;
+  let room = 0;
+  for (let columns = 1; columns <= count; columns += 1) {
+    const size = Math.min(w / columns, (h / Math.ceil(count / columns)) * 0.75);
+    if (size >= room) [best, room] = [columns, size];
+  }
+  return best;
+}
+
+// The steps of the assign-reveal block, in ms (searching → match found → name → the style cards turn).
+export const ASSIGN_TIMING = Object.freeze({ found: 600, cardsAfter: 700, cardGap: 250, cardTurn: 600 });
 
 export const PART_TYPE_NAMES = Object.freeze(Object.keys(PART_TYPES));
 
@@ -457,7 +510,7 @@ export function createPart(type, { x = 80, y = 80, props = {}, animation = {}, m
     h: definition.size[1],
     z: 0,
     visible: true,
-    props: { ...commonProps(), ...definition.defaults(), ...props },
+    props: { ...commonProps(), ...definition.defaults(props.kind), ...props },
     animation: { kind: "fade", delayMs: 0, durationMs: 600, easing: "ease-out", ...animation },
     motion: { ...defaultPartMotion(), ...motion }
   };
@@ -529,7 +582,8 @@ const COMMON_VARIABLES = Object.freeze([
 export const FRAME_VARIABLES = Object.freeze(Object.fromEntries(SCENE_FRAMES.map(frame => {
   const own = {
     trailer: ["{{act.trailerTitle}}", "{{act.trailer}}"],
-    "handout-assign": ["number", ...CAST_KEYS, "handout"].map(key => `{{pc.${key}}}`)
+    "handout-assign": ["number", ...CAST_KEYS, "handout", "role", "handoutTitle", "handoutText", "recommendStyle", "connection", "suit", "ps"]
+      .map(key => `{{pc.${key}}}`)
   }[frame] || [];
   return [frame, Object.freeze([...COMMON_VARIABLES, ...own])];
 })));
@@ -598,12 +652,50 @@ export function createVariableContext(model, { frame, pcIndex } = {}) {
       trailer: textValue(model?.trailer, 20000)
     },
     casts: slots,
+    boot: bootLines(model),
     pc: cast ? {
       ...slots[pcIndex],
       number: String(castNumberFromSlot(cast.slot, pcIndex)),
-      handout: textValue(cast.handout?.body, 20000).trim()
+      role: textValue(roleForCast(cast), 200),
+      ...handoutValues(cast.handout)
     } : null
   };
+}
+
+// The handout as the {{pc.*}} variables: the whole text, the text without its field lines, and the fields written in it.
+export function handoutValues(handout) {
+  const body = textValue(handout?.body, 20000).trim();
+  const fields = new Map();
+  for (const line of body.split(/\r?\n/)) {
+    for (const field of parsePackedFields(line)) if (!fields.has(field.key)) fields.set(field.key, field.value);
+  }
+  return {
+    handout: body,
+    handoutTitle: textValue(handout?.title, 500).trim(),
+    handoutText: handoutProse(body),
+    recommendStyle: fields.get("style") || "",
+    connection: fields.get("connection") || "",
+    suit: fields.get("suit") || "",
+    ps: fields.get("ps") || ""
+  };
+}
+
+// Whether a part waits for the button (the second step of the handout-assign frame).
+export const partPhase = part => (part.phase === 2 ? 2 : 1);
+
+// How long a block's own animation takes, from the end of its entrance delay.
+export function blockDurationMs(part, context) {
+  if (part.type !== "block") return 0;
+  if (part.props.kind === "boot-log") return part.props.durationMs;
+  if (part.props.kind === "cast-lineup") {
+    const count = lineupCasts(context).length;
+    return count ? (count - 1) * part.props.staggerMs + LINEUP_ENTER_MS : 0;
+  }
+  const cards = part.props.showStyleCards
+    ? String(castForSlot(part.props.slot, context)?.style || "").split(" / ").filter(Boolean).length
+    : 0;
+  const reveal = part.props.searchMs + ASSIGN_TIMING.found;
+  return cards ? reveal + ASSIGN_TIMING.cardsAfter + (cards - 1) * ASSIGN_TIMING.cardGap + ASSIGN_TIMING.cardTurn : reveal;
 }
 
 // The cast a cast part shows: CAST1..6, or the current PC ("pc").
@@ -614,7 +706,9 @@ export function castForSlot(slot, context) {
 // Whether a part has nothing to show in this context (an unassigned cast
 // slot, or text whose variables resolved empty).
 export function partIsEmpty(part, context) {
-  if (part.type === "cast") return !castForSlot(part.props.slot, context);
+  if (part.type === "block" && part.props.kind === "boot-log") return !bootLogLines(part, context).length;
+  if (part.type === "block" && part.props.kind === "cast-lineup") return !lineupCasts(context).length;
+  if (part.type === "cast" || part.type === "block") return !castForSlot(part.props.slot, context);
   if (["title", "text", "badge", "quote"].includes(part.type)) {
     if (resolveVars(part.props.text || "", context).empty) return true;
     if (part.type === "quote" && part.props.speaker) {
@@ -628,7 +722,7 @@ export function partIsEmpty(part, context) {
 
 function normalizeProps(type, rawProps) {
   const definition = PART_TYPES[type];
-  const defaults = { ...commonProps(), ...definition.defaults() };
+  const defaults = { ...commonProps(), ...definition.defaults(rawProps?.kind) };
   const raw = rawProps && typeof rawProps === "object" && !Array.isArray(rawProps) ? rawProps : {};
   const props = { ...defaults };
 
@@ -692,6 +786,34 @@ function normalizeProps(type, rawProps) {
   if (type === "shape") {
     props.shape = enumValue(raw.shape, shapeKindValues, defaults.shape);
   }
+  if (type === "block") {
+    // an unknown block (from a newer version) must not be drawn as another one: the frame falls back to pattern A
+    if (raw.kind !== undefined && !BLOCK_KINDS.some(([kind]) => kind === raw.kind)) throw new Error(`未知の演出ブロック: ${raw.kind}`);
+    props.kind = defaults.kind;
+    if (props.kind !== "boot-log") {
+      props.accentColor = normalizeColor(raw.accentColor, defaults.accentColor);
+      props.showPlayer = raw.showPlayer === true;
+    }
+  }
+  if (type === "block" && props.kind === "boot-log") {
+    props.lines = textValue(raw.lines ?? "", 2000);
+    props.durationMs = clampNumber(raw.durationMs ?? defaults.durationMs, 0, 15000);
+    props.color = normalizeColor(raw.color, defaults.color);
+    props.barColor = normalizeColor(raw.barColor, defaults.barColor);
+  }
+  if (type === "block" && props.kind === "cast-lineup") {
+    props.look = enumValue(raw.look, LINEUP_LOOKS.map(([look]) => look), defaults.look);
+    props.showName = raw.showName !== false;
+    props.showStyle = raw.showStyle !== false;
+    props.staggerMs = clampNumber(raw.staggerMs ?? defaults.staggerMs, 0, 2000);
+  }
+  if (type === "block" && props.kind === "assign-reveal") {
+    props.slot = raw.slot === undefined || raw.slot === PC_SLOT
+      ? PC_SLOT
+      : Math.round(clampNumber(raw.slot, 1, MAX_CAST_SLOTS));
+    props.searchMs = clampNumber(raw.searchMs ?? defaults.searchMs, 0, 5000);
+    props.showStyleCards = raw.showStyleCards !== false;
+  }
   if (type === "quote") props.speaker = textValue(raw.speaker ?? defaults.speaker, 500);
   if (type === "effect") {
     props.kind = enumValue(raw.kind, effectKindValues, defaults.kind);
@@ -708,6 +830,8 @@ function normalizeProps(type, rawProps) {
     props.italic = raw.italic === true;
     props.typewriter = raw.typewriter === true;
     props.typeCharMs = clampNumber(raw.typeCharMs ?? defaults.typeCharMs, 10, 500);
+    props.typeMaxMs = clampNumber(raw.typeMaxMs ?? defaults.typeMaxMs, 500, TYPE_MAX_MS);
+    props.cursor = raw.cursor === true;
     props.textAnim = enumValue(raw.textAnim, textAnimKindValues, defaults.textAnim);
     props.textAnimCharMs = clampNumber(raw.textAnimCharMs ?? defaults.textAnimCharMs, 10, 500);
   }
@@ -739,7 +863,8 @@ export function normalizePart(raw, index) {
       durationMs: clampNumber(animation.durationMs ?? 600, 0, 5000),
       easing: enumValue(animation.easing, ANIMATION_EASINGS, "ease-out")
     },
-    motion: normalizePartMotion(raw.motion)
+    motion: normalizePartMotion(raw.motion),
+    ...(raw.phase === 2 ? { phase: 2 } : {})
   };
 }
 
@@ -798,6 +923,8 @@ export function normalizeLayout(rawLayout, frame, { allowImage = true } = {}) {
     throw new Error(`${frame}: cast上限${MAX_CAST_PARTS}を超えています`);
   }
   const seen = new Set();
+  // only the handout-assign frame has a second step
+  if (frame !== "handout-assign") for (const part of parts) delete part.phase;
   for (const part of parts) {
     if (seen.has(part.id)) part.id = newPartId();
     seen.add(part.id);
@@ -1017,8 +1144,8 @@ export function splitCharacters(text) {
   return Array.from(new Intl.Segmenter("ja").segment(source), item => item.segment);
 }
 
-export function typingMs(count, charMs) {
-  return Math.min(TYPE_MAX_MS, count * charMs);
+export function typingMs(count, charMs, maxMs = TYPE_MAX_MS) {
+  return Math.min(maxMs, count * charMs);
 }
 
 // The per-character animation a text part plays: props.textAnim wins over
@@ -1037,7 +1164,8 @@ export function textAnimDurationMs(part, context) {
   const texts = [resolveVars(part.props.text, context).text];
   if (part.type === "quote" && part.props.speaker) texts.push(`— ${resolveVars(part.props.speaker, context).text}`);
   const charMs = kind === "typewriter" ? part.props.typeCharMs : part.props.textAnimCharMs;
-  return typingMs(texts.reduce((sum, text) => sum + splitCharacters(text).length, 0), charMs);
+  const count = texts.reduce((sum, text) => sum + splitCharacters(text).length, 0);
+  return typingMs(count, charMs, kind === "typewriter" ? part.props.typeMaxMs : TYPE_MAX_MS);
 }
 
 export function typeDurationMs(part, context) {

@@ -23,11 +23,14 @@ import {
   normalizePortraitUrl,
   partFilter,
   partIsEmpty,
+  partPhase,
   partTransform,
   resolveVars,
   splitCharacters,
+  textAnimDurationMs,
   typingMs
-} from "./act-layout-core.js?v=138d70ee";
+} from "./act-layout-core.js?v=348572c6";
+import { fillBlock, playBlock } from "./act-layout-blocks.js?v=a022e55b";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -144,6 +147,7 @@ function fillPart(doc, node, part, context, mode) {
     else node.style.lineHeight = String(props.lineHeight);
     const span = textSpan(doc, resolveVars(props.text, context).text);
     node.append(span);
+    if (props.cursor) node.classList.add("act-text--cursor");
     applyTextEffects(node, [span], props);
     return;
   }
@@ -196,6 +200,7 @@ function fillPart(doc, node, part, context, mode) {
     node.style.fontSize = `${props.fontSize}px`;
     const span = textSpan(doc, resolveVars(props.text, context).text);
     node.append(span);
+    if (props.cursor) node.classList.add("act-text--cursor");
     applyTextEffects(node, [span], props);
     return;
   }
@@ -213,6 +218,7 @@ function fillPart(doc, node, part, context, mode) {
       node.append(speaker);
       spans.push(speaker);
     }
+    if (props.cursor) node.classList.add("act-text--cursor");
     applyTextEffects(node, spans, props);
     return;
   }
@@ -223,6 +229,10 @@ function fillPart(doc, node, part, context, mode) {
     fill.style.background = cssColor(props.color);
     node.style.opacity = String(props.opacity);
     node.append(fill);
+    return;
+  }
+  if (part.type === "block") {
+    fillBlock(doc, node, part, context);
     return;
   }
   if (part.type === "effect") {
@@ -371,7 +381,7 @@ function textRuns(node) {
   }));
 }
 
-function typeText(node, { delayMs, charMs }) {
+function typeText(node, { delayMs, charMs, maxMs }) {
   const body = node.querySelector(".act-part__body");
   const view = node.ownerDocument.defaultView;
   const runs = textRuns(node).map(({ span, chars, doc }) => {
@@ -382,7 +392,7 @@ function typeText(node, { delayMs, charMs }) {
   });
   const total = runs.reduce((sum, run) => sum + run.chars.length, 0);
   if (!total) return;
-  const step = typingMs(total, charMs) / total;
+  const step = typingMs(total, charMs, maxMs) / total;
   const start = view.performance.now() + delayMs;
   const frame = now => {
     if (!node.isConnected) return;
@@ -397,6 +407,12 @@ function typeText(node, { delayMs, charMs }) {
       run.rest.textContent = run.chars.slice(shown).join("");
       const end = run.typed.offsetTop + run.typed.offsetHeight;
       if (body.scrollHeight > body.clientHeight) body.scrollTop = Math.max(0, end - body.clientHeight);
+      // vertical writing grows to the left
+      if (body.scrollWidth > body.clientWidth && view.getComputedStyle(body).writingMode.startsWith("vertical")) {
+        const column = [...run.typed.getClientRects()].at(-1);
+        const box = body.getBoundingClientRect();
+        if (column && column.left < box.left) body.scrollLeft -= (box.left - column.left) / (box.width / body.offsetWidth || 1);
+      }
     }
     if (!done) view.requestAnimationFrame(frame);
   };
@@ -474,12 +490,13 @@ function staggerText(node, { delayMs, charMs, kind }) {
   return animations;
 }
 
-export function playLayoutPreview(stage, layout, context, { reducedMotion = false } = {}) {
+// phase: 1 plays everything but the parts that wait for the button (they are hidden), 2 plays those; without it all play.
+export function playLayoutPreview(stage, layout, context, { reducedMotion = false, phase } = {}) {
   const animations = [];
   const camera = normalizeCamera(layout.canvas.camera);
   const world = stage.querySelector(".act-canvas__world");
   const framing = cameraKeyframes(camera);
-  if (world && framing.length) {
+  if (phase !== 2 && world && framing.length) {
     if (cameraIsStill(camera)) {
       // a fixed framing is composition, not movement: applied with reduced motion too
       world.style.transform = framing[0].transform;
@@ -492,7 +509,7 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
       }));
     }
   }
-  if (!reducedMotion) {
+  if (!reducedMotion && phase !== 2) {
     const transition = normalizeTransition(layout.canvas.transition);
     const overlay = stage.querySelector(".act-canvas__transition");
     if (overlay && transition.kind !== "none" && typeof overlay.animate === "function") {
@@ -511,12 +528,29 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
     if (partIsEmpty(part, context) && part.props.hideIfEmpty) continue;
     const node = stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
     if (!node || typeof node.animate !== "function") continue;
+    if (phase && partPhase(part) !== phase) {
+      if (phase === 1) node.style.visibility = "hidden";
+      continue;
+    }
+    node.style.visibility = "";
+    if (part.type === "block") playBlock(node, part, { delayMs: part.animation.delayMs, reducedMotion });
     if (!reducedMotion) {
       const textAnim = effectiveTextAnim(part);
       if (textAnim === "typewriter") {
-        typeText(node, { delayMs: part.animation.delayMs, charMs: part.props.typeCharMs });
+        typeText(node, { delayMs: part.animation.delayMs, charMs: part.props.typeCharMs, maxMs: part.props.typeMaxMs });
       } else if (textAnim === "scramble") {
         scrambleText(node, { delayMs: part.animation.delayMs, charMs: part.props.textAnimCharMs });
+      } else if (textAnim === "converge") {
+        const spacing = `${part.props.letterSpacing}px`;
+        for (const span of node.querySelectorAll(".act-text__content, .act-quote__speaker")) {
+          animations.push(span.animate(
+            [{ letterSpacing: "0.6em", opacity: 0 }, { letterSpacing: spacing, opacity: 1 }],
+            {
+              delay: part.animation.delayMs, duration: Math.max(1, textAnimDurationMs(part, context)),
+              easing: "ease-out", fill: "backwards"
+            }
+          ));
+        }
       } else if (textAnim === "stagger-bounce" || textAnim === "stagger-slide") {
         animations.push(...staggerText(node, {
           delayMs: part.animation.delayMs, charMs: part.props.textAnimCharMs, kind: textAnim

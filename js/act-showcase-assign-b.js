@@ -9,7 +9,7 @@
 // So the facts beside the handout (ROLE, CONNECTION, SUIT ...) and the role highlight on the style cards are drawn here,
 // from the model. Styles live in css-next/pages/act-showcase-patterns.css, scoped to
 // [data-scene="handout-assign"][data-scene-pattern="b"]. See docs/ACT_SHOWCASE_SCENES.md section 6 #7 (4th pattern: handout-assign).
-import { handoutFacts, splitCastName, splitHandoutTitle } from "./act-showcase-handout-fields.js?v=991c7b8e";
+import { handoutFacts, splitCastName, splitHandoutTitle } from "./act-showcase-handout-fields.js?v=c3c45f7d";
 import { findAssignedStyle } from "./act-showcase-visual-caption.js?v=47f6e034";
 import { parseStyleLabel } from "./act-showcase-style-label.js?v=8a1b88dd";
 

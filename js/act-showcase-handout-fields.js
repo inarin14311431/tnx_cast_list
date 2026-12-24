@@ -48,6 +48,12 @@ export function parsePackedFields(line) {
   return fields;
 }
 
+// The text without the lines that are only fields ("コネ：… 推奨スート：…"): what is left to read as the story.
+export function handoutProse(body) {
+  const fieldLine = new RegExp(`^[${SEPARATORS}]*(?:${namePattern})\\s*[:：]`, "iu");
+  return String(body ?? "").replace(/\r\n?/g, "\n").split("\n").filter(line => !fieldLine.test(line)).join("\n").trim();
+}
+
 // The facts shown beside the handout text: the first value of each field in the order below, at most `limit`, each shortened.
 // The style is not one of them (it is the subject of the title), and nothing is invented for a field the text does not have.
 const FACT_ORDER = ["connection", "suit", "relation", "setting", "condition", "ps", "castConnection", "quick"];

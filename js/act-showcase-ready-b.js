@@ -9,7 +9,7 @@
 // [data-scene="ready"][data-scene-pattern="b"]. See docs/ACT_SHOWCASE_SCENES.md section 6 #7 (3rd pattern: ready).
 import { normalizeShowcaseDisplayQuotes } from "./showcase-display-format.js?v=728d9084";
 import { roleForCast } from "./act-showcase-visual-caption.js?v=47f6e034";
-import { splitCastName } from "./act-showcase-handout-fields.js?v=991c7b8e";
+import { splitCastName } from "./act-showcase-handout-fields.js?v=c3c45f7d";
 
 const clean = value => String(value ?? "").replace(/\s+/g, " ").trim();
 

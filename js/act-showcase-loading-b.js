@@ -7,7 +7,7 @@
 // decorate this screen. The static loading screen before the data arrives is common to every pattern and is not touched.
 // Styles live in css-next/pages/act-showcase-patterns.css, scoped to [data-scene="loading"][data-scene-pattern="b"].
 // See docs/ACT_SHOWCASE_SCENES.md section 6 #7 (6th pattern: loading).
-import { splitCastName } from "./act-showcase-handout-fields.js?v=991c7b8e";
+import { splitCastName } from "./act-showcase-handout-fields.js?v=c3c45f7d";
 import { formatShowcaseHandle } from "./showcase-display-format.js?v=728d9084";
 
 export const MAX_PCS = 6;

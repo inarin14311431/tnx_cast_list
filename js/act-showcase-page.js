@@ -1,14 +1,14 @@
 import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
-import { prepareNeoTokyoLoading, runNeoTokyoIntro } from "./act-showcase-neotokyo.js?v=d113fb10";
+import { prepareNeoTokyoLoading, runNeoTokyoIntro } from "./act-showcase-neotokyo.js?v=4076a85d";
 import { loadPublicShowcase, loadPublicShowcaseGuests, normalizeShowcaseSlug } from "./public-showcase-service.js?v=5da4463c";
 import { buildKeyStyle, buildVisualCaption } from "./act-showcase-visual-caption.js?v=47f6e034";
 import { normalizeShowcaseDisplayQuotes } from "./showcase-display-format.js?v=728d9084";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
 import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, playWithFallback, resolveSceneComposition } from "./act-showcase-scenes.js?v=a4f64116";
-import { normalizeReadyGuests } from "./act-showcase-ready-b.js?v=b0bf110a";
+import { normalizeReadyGuests } from "./act-showcase-ready-b.js?v=9ce6ca41";
 import { showLoadError } from "./act-showcase-load-error.js?v=5fbf444f";
-import { createFinaleB } from "./act-showcase-finale-b.js?v=5a05338b";
-import { HANDOUT_PLACEHOLDERS } from "./act-showcase-finale-b-model.js?v=76278f9e";
+import { createFinaleB } from "./act-showcase-finale-b.js?v=adbb911d";
+import { HANDOUT_PLACEHOLDERS } from "./act-showcase-finale-b-model.js?v=52242e0d";
 
 const POSTER_SAMPLE_BACKGROUND = "./assets/showcase/act-showcase-moon-city-v2.svg";
 
@@ -88,7 +88,7 @@ async function initialize() {
 async function applyCustomScenes(model, data) {
   if (!Object.values(model.scenes).includes(CUSTOM_PATTERN)) return;
   try {
-    const { prepareCustomScenes } = await import("./act-showcase-custom.js?v=7e4188dc");
+    const { prepareCustomScenes } = await import("./act-showcase-custom.js?v=19f0f6fd");
     model.custom = prepareCustomScenes(data, model.scenes);
     model.scenes = model.custom.composition;
   } catch (error) {

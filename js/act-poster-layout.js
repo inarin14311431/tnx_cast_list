@@ -6,9 +6,9 @@
 // the same fallbacks for the act name and the trailer, the same quote handling, the same http(s) / data:image image rule.
 // Not on the poster: the three style chips of a cast, the handout text, the guests, hashtags and any word that claims it is official.
 import { computeNameLayout, computeRubyUnit, READING_GAP, READING_SCALE } from "./cast-sns-name-layout.js?v=71a5e4e1";
-import { splitCastName } from "./act-showcase-handout-fields.js?v=991c7b8e";
+import { splitCastName } from "./act-showcase-handout-fields.js?v=c3c45f7d";
 import { roleForCast } from "./act-showcase-visual-caption.js?v=47f6e034";
-import { heroSubtitle, safeImageUrl } from "./act-showcase-finale-b-model.js?v=76278f9e";
+import { heroSubtitle, safeImageUrl } from "./act-showcase-finale-b-model.js?v=52242e0d";
 import { RIGHTS_TEXT } from "./legal-rights-text.js?v=7aab3d75";
 import { formatShowcaseHandle, normalizeShowcaseDisplayQuotes, stripOuterDisplayQuotes } from "./showcase-display-format.js?v=728d9084";
 

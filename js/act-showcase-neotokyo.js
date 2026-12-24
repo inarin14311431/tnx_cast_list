@@ -5,9 +5,9 @@ import { DEFAULT_SCENE_PATTERN, playWithFallback } from "./act-showcase-scenes.j
 import { createTrailerScreenB } from "./act-showcase-trailer-b.js?v=dc9ea1dc";
 import { createTitleScreenB } from "./act-showcase-title-b.js?v=6f05db48";
 import { createTitleScreenC } from "./act-showcase-title-c.js?v=9ee52bf2";
-import { createLoadingScreenB, bootLines } from "./act-showcase-loading-b.js?v=e2935443";
-import { createReadyScreenB } from "./act-showcase-ready-b.js?v=b0bf110a";
-import { createAssignScreenB } from "./act-showcase-assign-b.js?v=603b1dc4";
+import { createLoadingScreenB, bootLines } from "./act-showcase-loading-b.js?v=3bee12f5";
+import { createReadyScreenB } from "./act-showcase-ready-b.js?v=9ce6ca41";
+import { createAssignScreenB } from "./act-showcase-assign-b.js?v=268a52d8";
 import { roleForCast } from "./act-showcase-visual-caption.js?v=47f6e034";
 const SAMPLE_TRAILER_MESSAGE = "公開用アクトトレーラーは未登録です。\n公開データにトレーラーを登録すると、ここで読み上げ表示されます。";
 export const FALLBACK_IMAGE = "./assets/placeholders/scan-failed.webp";
@@ -1051,15 +1051,17 @@ const CUSTOM_LOADING_MS = 2900;
 const CUSTOM_HOLD_MS = 1200;
 
 async function showCustomScreen(state, model, scene, { pcIndex, progress, label }) {
-  const { view, play, duration } = model.custom.createView(scene.frame, model, { pcIndex, className: "neotokyo-sequence__screen" });
+  const shown = model.custom.createView(scene.frame, model, { pcIndex, className: "neotokyo-sequence__screen" });
   setProgress(state, progress, label);
-  await swapScreen(state, view, { waitForFonts: true });
-  if (!state.finished) play({ reducedMotion: prefersReducedMotion() || document.body.classList.contains("showcase-neotokyo-reduced") });
-  return duration;
+  await swapScreen(state, shown.view, { waitForFonts: true });
+  if (!state.finished) shown.play({ reducedMotion: customReducedMotion() });
+  return shown;
 }
 
+const customReducedMotion = () => prefersReducedMotion() || document.body.classList.contains("showcase-neotokyo-reduced");
+
 async function showOpeningCustom(state, model, scene) {
-  const duration = await showCustomScreen(state, model, scene, { progress: scene.progress, label: "ACT FILE ACCESS" });
+  const { duration } = await showCustomScreen(state, model, scene, { progress: scene.progress, label: "ACT FILE ACCESS" });
   await wait(state, Math.max(CUSTOM_LOADING_MS, duration + CUSTOM_HOLD_MS));
 }
 
@@ -1073,17 +1075,25 @@ async function showTrailerCustom(state, model, scene) {
   await waitForAdvance(state, "NEXT // HANDOUT 01");
 }
 
-// One layout for the handout and the assignment, repeated for every PC.
+// One layout for the handout and the assignment, repeated for every PC. Parts of the second step appear after the same
+// button as in the other patterns.
 async function showHandoutAssignsCustom(state, model, scene) {
   for (let index = 0; index < model.casts.length; index += 1) {
     const pcNumber = castNumberFromSlot(model.casts[index]?.slot, index);
     const next = model.casts[index + 1];
-    await showCustomScreen(state, model, scene, {
+    const progress = scene.progress + Math.round((index / Math.max(model.casts.length, 1)) * scene.span);
+    const shown = await showCustomScreen(state, model, scene, {
       pcIndex: index,
-      progress: scene.progress + Math.round((index / Math.max(model.casts.length, 1)) * scene.span),
+      progress,
       label: `HANDOUT ${String(pcNumber).padStart(2, "0")}`
     });
     if (state.finished) return;
+    if (shown.hasSecondPhase) {
+      await waitForAdvance(state, `ASSIGN // PC${pcNumber}`);
+      if (state.finished) return;
+      setProgress(state, progress + 5, `CAST ASSIGNED // PC${pcNumber}`);
+      shown.playSecond({ reducedMotion: customReducedMotion() });
+    }
     await waitForAdvance(state, next
       ? `NEXT // HANDOUT ${String(castNumberFromSlot(next?.slot, index + 1)).padStart(2, "0")}`
       : "NEXT // ACT SUMMARY");

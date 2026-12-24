@@ -9,35 +9,19 @@
 // layout JSON, which is kept when the mode changes.
 
 import {
-  ANIMATION_EASINGS,
-  ANIMATION_KINDS,
-  BACKGROUND_KINDS,
-  BLEND_MODES,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
-  CAST_PATTERNS,
-  CAST_PATTERN_SIZES,
-  CLIP_STYLES,
   FRAME_VARIABLES,
   EFFECT_KINDS,
-  FRAME_STYLES,
   HISTORY_LIMIT,
-  IMAGE_SHAPES,
-  LOOP_KINDS,
   MAX_CAST_PARTS,
-  MOTION_KINDS,
-  MAX_CAST_SLOTS,
   MAX_PARTS,
   PALETTE_KEYS,
   PC_SLOT,
   PART_TYPES,
   PART_TYPE_NAMES,
   SHAPE_KINDS,
-  TEXT_ANIM_KINDS,
-  TEXT_PART_TYPES,
-  TRANSITION_KINDS,
   VARIABLES,
-  WRITING_MODES,
   canAddPart,
   clampNumber,
   createDefaultState,
@@ -49,9 +33,6 @@ import {
   movePartZ,
   newPartId,
   nextZ,
-  normalizeCastSlot,
-  normalizeColor,
-  resolveColor,
   parseSceneFile,
   parseState,
   partIsEmpty,
@@ -59,15 +40,24 @@ import {
   serializeSceneFile,
   serializeState,
   validateState,
-  withSectionMode
-} from "./act-layout-core.js?v=138d70ee";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=e09f7904";
+  withSectionMode,
+  BLOCK_KINDS,
+  bootLogLines,
+  lineupCasts,
+  handoutValues,
+  partPhase
+} from "./act-layout-core.js?v=348572c6";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aa33f266";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=945a042d";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=911b2ec2";
 import { supabase } from "./supabase-client.js";
+import { TEMPLATES } from "./act-layout-templates.js?v=fc748315";
+import { animationLength } from "./act-showcase-custom.js?v=19f0f6fd";
+import { createCastAssignment } from "./act-editor-casts.js?v=f1ee9d17";
+import { createFields, element } from "./act-editor-fields.js?v=35a0b0b3";
+import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=a0c31443";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
-const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 const STORAGE_KEY = "tnx-act-layout-editor-v1";
 const $ = id => document.getElementById(id);
 // Opened by the showcase generator in a dialog (?embed=1): one frame's custom layout, previewed with the act being made,
@@ -97,8 +87,6 @@ let currentFrame = "title";
 let selectedId = null;
 let history = [];
 let future = [];
-let publicCasts = [];
-let castFetchState = "loading"; // loading | ready | failed
 
 function loadInitialState() {
   if (EMBED) return createDefaultState();
@@ -115,9 +103,18 @@ const section = () => state.sections.find(item => item.key === currentFrame);
 const layout = () => section().layout;
 const parts = () => layout().parts;
 const selectedPart = () => parts().find(part => part.id === selectedId) || null;
-const context = () => (embedModel
-  ? createVariableContext(embedModel, { frame: currentFrame, pcIndex: currentFrame === "handout-assign" ? 0 : undefined })
-  : { act: state.act, casts: state.casts });
+// The standalone editor has no act: the handout-assign frame previews CAST1 as PC1 with a sample handout.
+const SAMPLE_HANDOUT = {
+  title: "サンプル用ハンドアウト",
+  body: "コネ：サンプル　推奨スート：理性\nあなたのもとに、古い知人から依頼が届いた。\nPS：依頼人を守る"
+};
+const context = () => {
+  if (embedModel) return createVariableContext(embedModel, { frame: currentFrame, pcIndex: currentFrame === "handout-assign" ? 0 : undefined });
+  const pc = currentFrame === "handout-assign" && state.casts[0]
+    ? { ...state.casts[0], number: "1", role: "", ...handoutValues(SAMPLE_HANDOUT) }
+    : null;
+  return { act: state.act, casts: state.casts, pc };
+};
 const isCustom = () => section().mode === "custom";
 
 function autosave() {
@@ -168,13 +165,6 @@ function message(text, kind = "") {
   const node = $("act-msg");
   node.textContent = text || "";
   node.className = `act-editor__note${kind ? ` act-editor__note--${kind}` : ""}`;
-}
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 function modeLabel(frame, mode) {
@@ -230,15 +220,16 @@ function renderPalette() {
   // Custom scenes show cast portraits only: no image part with a typed URL.
   for (const type of PART_TYPE_NAMES.filter(name => !(EMBED && name === "image"))) {
     const check = canAddPart(layout(), type);
-    const button = element(
-      "button", "",
-      `＋ ${PART_TYPES[type].label}${type === "cast" ? `（${castCount}/${MAX_CAST_PARTS}）` : ""}`
-    );
-    button.type = "button";
-    button.disabled = !isCustom() || !check.ok;
-    button.title = !isCustom() ? "カスタムモードで追加できます" : check.reason;
-    button.addEventListener("click", () => addPart(type));
-    paletteBox.append(button);
+    // the blocks are listed apart from the plain parts
+    if (type === "block") paletteBox.append(element("p", "act-editor__palette-head", "演出ブロック"));
+    for (const [kind, label] of type === "block" ? BLOCK_KINDS : [[undefined, PART_TYPES[type].label]]) {
+      const button = element("button", "", `＋ ${label}`);
+      button.type = "button";
+      button.disabled = !isCustom() || !check.ok;
+      button.title = !isCustom() ? "カスタムモードで追加できます" : check.reason;
+      button.addEventListener("click", () => addPart(type, kind));
+      paletteBox.append(button);
+    }
   }
   const note = $("act-limit-note");
   note.replaceChildren();
@@ -256,9 +247,15 @@ function renderPalette() {
 }
 
 function layerLabel(part) {
-  const base = PART_TYPES[part.type].label;
+  const step = part.phase === 2 ? "〔2段目〕" : "";
+  const kindLabel = part.type === "block" && BLOCK_KINDS.find(([kind]) => kind === part.props.kind)?.[1];
+  const base = `${step}${kindLabel || PART_TYPES[part.type].label}`;
   let detail = "";
-  if (part.type === "cast") {
+  if (part.type === "block" && part.props.kind === "boot-log") {
+    detail = `${bootLogLines(part, context()).length}行`;
+  } else if (part.type === "block" && part.props.kind === "cast-lineup") {
+    detail = `${lineupCasts(context()).length}人`;
+  } else if (part.type === "cast" || part.type === "block") {
     const cast = context().casts[part.props.slot - 1];
     detail = part.props.slot === PC_SLOT
       ? "今のPC"
@@ -343,480 +340,23 @@ function renderStage() {
   outer.hidden = false;
   placeholder.hidden = true;
   renderLayout(stage, layout(), context(), { mode: "edit", selectedId });
+  // the step shown while editing (handout-assign only)
+  const view = currentFrame === "handout-assign" ? Number($("act-phase-view").value) : 0;
+  if (view) {
+    for (const part of parts()) {
+      const node = partPhase(part) !== view && stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
+      if (node) node.style.display = "none";
+    }
+  }
   fitStage();
 }
 
-// ---- Property panel ----------------------------------------------------------
-
-function field(labelText, input) {
-  const wrap = element("div", "act-editor__field");
-  wrap.append(element("label", "", labelText), input);
-  return wrap;
-}
+// ---- Property panel (js/act-editor-props.js) ----
 
 function commit(mutator) {
   pushHistory();
   mutator();
   render();
-}
-
-function textInput(value, onChange) {
-  const input = element("input");
-  input.value = value ?? "";
-  input.addEventListener("change", () => commit(() => onChange(input.value)));
-  return input;
-}
-
-function variableArea(value, onChange) {
-  const wrap = element("div");
-  const area = element("textarea");
-  area.rows = 3;
-  area.value = value ?? "";
-  area.addEventListener("change", () => commit(() => onChange(area.value)));
-  wrap.append(area);
-  wrap.append(element("div", "act-editor__var-head", "変数（クリックで挿入）"));
-  const box = element("div", "act-editor__var-box");
-  for (const variable of EMBED ? FRAME_VARIABLES[currentFrame] : VARIABLES) {
-    const button = element("button", "", variable);
-    button.type = "button";
-    button.addEventListener("click", () => {
-      const start = area.selectionStart ?? area.value.length;
-      const end = area.selectionEnd ?? start;
-      area.value = area.value.slice(0, start) + variable + area.value.slice(end);
-      area.focus();
-      area.setSelectionRange(start + variable.length, start + variable.length);
-      area.dispatchEvent(new Event("change"));
-    });
-    box.append(button);
-  }
-  wrap.append(box);
-  const resolved = resolveVars(area.value, context());
-  wrap.append(element(
-    "p", "act-editor__note",
-    `表示例: ${resolved.text || "（空）"}${resolved.empty ? " ※空の変数あり" : ""}`
-  ));
-  return wrap;
-}
-
-function numberInput(value, min, max, onChange, step = 1) {
-  const input = element("input");
-  input.type = "number";
-  input.min = String(min);
-  input.max = String(max);
-  input.step = String(step);
-  input.value = String(value);
-  input.addEventListener("change", () => commit(() => onChange(clampNumber(input.value, min, max))));
-  return input;
-}
-
-function colorInput(value, onChange) {
-  const wrap = element("div", "act-editor__row");
-  const picker = element("input");
-  picker.type = "color";
-  picker.value = resolveColor(normalizeColor(value, palette.cyan), palette);
-  const text = element("input");
-  text.value = normalizeColor(value, palette.cyan);
-  picker.addEventListener("input", () => { text.value = picker.value; });
-  picker.addEventListener("change", () => commit(() => onChange(picker.value)));
-  text.addEventListener("change", () => commit(() => onChange(normalizeColor(text.value, palette.cyan))));
-  wrap.append(picker, text);
-  return wrap;
-}
-
-function selectInput(value, options, onChange) {
-  const select = element("select");
-  for (const [optionValue, label] of options) {
-    const option = element("option", "", label);
-    option.value = optionValue;
-    select.append(option);
-  }
-  select.value = value;
-  select.addEventListener("change", () => commit(() => onChange(select.value)));
-  return select;
-}
-
-function checkInput(value, onChange) {
-  const input = element("input");
-  input.type = "checkbox";
-  input.checked = Boolean(value);
-  input.addEventListener("change", () => commit(() => onChange(input.checked)));
-  return input;
-}
-
-// Canvas background: colour / gradient / image. Switching kind keeps the
-// values already entered (remembered per frame while the editor is open). An image background is a typed URL like an image
-// part, so the embedded (publishing) editor does not offer it.
-const backgroundMemory = new Map();
-
-function renderBackgroundFields(box) {
-  const background = layout().canvas.background;
-  box.append(element("h3", "", "キャンバス背景"));
-  const kinds = EMBED
-    ? BACKGROUND_KINDS.filter(([kind]) => kind !== "image")
-    : BACKGROUND_KINDS;
-  box.append(field("背景の種類", selectInput(background.kind, kinds, kind => {
-    const current = { ...backgroundMemory.get(currentFrame), ...layout().canvas.background };
-    backgroundMemory.set(currentFrame, current);
-    if (kind === "gradient") {
-      layout().canvas.background = {
-        kind,
-        from: current.from ?? current.value ?? "theme:bg",
-        to: current.to ?? "theme:surface",
-        angle: current.angle ?? 135
-      };
-    } else if (kind === "image") {
-      layout().canvas.background = {
-        kind,
-        imageUrl: current.imageUrl ?? "",
-        blur: current.blur ?? 0,
-        overlay: current.overlay ?? 0.45,
-        value: current.value ?? current.from ?? "theme:bg"
-      };
-    } else {
-      layout().canvas.background = {
-        kind: "color",
-        value: current.value ?? current.from ?? "theme:bg"
-      };
-    }
-  })));
-  if (background.kind === "gradient") {
-    box.append(field("開始色", colorInput(background.from, v => {
-      layout().canvas.background.from = v;
-    })));
-    box.append(field("終了色", colorInput(background.to, v => {
-      layout().canvas.background.to = v;
-    })));
-    box.append(field("角度", numberInput(background.angle, 0, 360, v => {
-      layout().canvas.background.angle = v;
-    }, 5)));
-  } else if (background.kind === "image") {
-    box.append(field("背景画像URL", textInput(background.imageUrl, v => {
-      layout().canvas.background.imageUrl = v.trim();
-    })));
-    box.append(field("ぼかし", numberInput(background.blur, 0, 40, v => {
-      layout().canvas.background.blur = v;
-    })));
-    box.append(field("暗転（不透明度）", numberInput(background.overlay, 0, 1, v => {
-      layout().canvas.background.overlay = v;
-    }, 0.05)));
-    box.append(field("下地の色", colorInput(background.value, v => {
-      layout().canvas.background.value = v;
-    })));
-    box.append(element(
-      "p", "act-editor__note",
-      "背景画像は単体エディタ用です。公開するカスタム場面では使えません（画像パーツと同じ扱い）。"
-    ));
-  } else {
-    box.append(field("背景色", colorInput(background.value, v => {
-      layout().canvas.background = { kind: "color", value: v };
-    })));
-  }
-}
-
-// Scene camera + entering transition (canvas.camera / canvas.transition).
-function renderSceneMotionFields(box) {
-  const camera = layout().canvas.camera;
-  const transition = layout().canvas.transition;
-  box.append(element("h3", "", "カメラワーク"));
-  const scaleRow = element("div", "act-editor__row");
-  scaleRow.append(
-    field("開始倍率", numberInput(camera.fromScale, 0.5, 2.5, v => { camera.fromScale = v; }, 0.05)),
-    field("終了倍率", numberInput(camera.toScale, 0.5, 2.5, v => { camera.toScale = v; }, 0.05))
-  );
-  box.append(scaleRow);
-  const fromRow = element("div", "act-editor__row");
-  fromRow.append(
-    field("開始X（パン）", numberInput(camera.fromX, -640, 640, v => { camera.fromX = v; }, 10)),
-    field("開始Y（パン）", numberInput(camera.fromY, -640, 640, v => { camera.fromY = v; }, 10))
-  );
-  box.append(fromRow);
-  const toRow = element("div", "act-editor__row");
-  toRow.append(
-    field("終了X（パン）", numberInput(camera.toX, -640, 640, v => { camera.toX = v; }, 10)),
-    field("終了Y（パン）", numberInput(camera.toY, -640, 640, v => { camera.toY = v; }, 10))
-  );
-  box.append(toRow);
-  const tiltRow = element("div", "act-editor__row");
-  tiltRow.append(
-    field("開始の傾き（度）", numberInput(camera.fromRotate, -15, 15, v => { camera.fromRotate = v; }, 0.5)),
-    field("終了の傾き（度）", numberInput(camera.toRotate, -15, 15, v => { camera.toRotate = v; }, 0.5))
-  );
-  box.append(tiltRow);
-  box.append(field("画面シェイク（px、減衰）", numberInput(camera.shake, 0, 40, v => {
-    camera.shake = v;
-  })));
-  const cameraTimeRow = element("div", "act-editor__row");
-  cameraTimeRow.append(
-    field("カメラ遅延ms", numberInput(camera.delayMs, 0, 10000, v => { camera.delayMs = v; }, 100)),
-    field("カメラ時間ms", numberInput(camera.durationMs, 0, 30000, v => { camera.durationMs = v; }, 250))
-  );
-  box.append(cameraTimeRow);
-  box.append(field("カメラのイージング", selectInput(
-    camera.easing, ANIMATION_EASINGS.map(easing => [easing, easing]),
-    v => { camera.easing = v; }
-  )));
-  box.append(element("h3", "", "入りのトランジション"));
-  box.append(field("種類", selectInput(transition.kind, TRANSITION_KINDS, v => {
-    transition.kind = v;
-  })));
-  box.append(field("時間ms", numberInput(transition.durationMs, 0, 5000, v => {
-    transition.durationMs = v;
-  }, 50)));
-  box.append(field("色", colorInput(transition.color, v => { transition.color = v; })));
-}
-
-function renderProps() {
-  const box = $("act-props");
-  box.replaceChildren();
-  if (!isCustom()) {
-    box.append(element("p", "act-editor__note", "カスタムモードに切り替えると編集できます。"));
-    return;
-  }
-  const part = selectedPart();
-  if (!part) {
-    // Canvas background is editable even with nothing selected.
-    box.append(element("p", "act-editor__note", "パーツを選んでください。"));
-    renderBackgroundFields(box);
-    renderSceneMotionFields(box);
-    return;
-  }
-  const props = part.props;
-  const heading = element("p");
-  heading.append(element("b", "", PART_TYPES[part.type].label), document.createTextNode(` ${part.id}`));
-  box.append(heading);
-
-  const xy = element("div", "act-editor__row");
-  xy.append(
-    field("X", numberInput(Math.round(part.x), -CANVAS_WIDTH, CANVAS_WIDTH, v => { part.x = v; })),
-    field("Y", numberInput(Math.round(part.y), -CANVAS_HEIGHT, CANVAS_HEIGHT, v => { part.y = v; }))
-  );
-  const wh = element("div", "act-editor__row");
-  wh.append(
-    field("幅", numberInput(Math.round(part.w), PART_TYPES[part.type].min[0], CANVAS_WIDTH, v => { part.w = v; })),
-    field("高さ", numberInput(Math.round(part.h), PART_TYPES[part.type].min[1], CANVAS_HEIGHT, v => { part.h = v; }))
-  );
-  box.append(xy, wh);
-  renderBackgroundFields(box);
-  renderSceneMotionFields(box);
-
-  if ("text" in props) {
-    box.append(field("文字", variableArea(props.text, v => { props.text = v; })));
-  }
-  if (part.type === "cast") {
-    box.append(field("キャスト枠", selectInput(
-      String(props.slot),
-      [
-        ...Array.from({ length: MAX_CAST_SLOTS }, (_, index) => {
-          const slot = index + 1;
-          const cast = state.casts[index];
-          return [String(slot), `CAST${slot}${cast ? `：${cast.name}` : "（未登録）"}`];
-        }),
-        // only a part that already follows the current PC (imported JSON) offers it
-        ...(props.slot === PC_SLOT ? [[PC_SLOT, "今のPC"]] : [])
-      ],
-      v => { props.slot = v === PC_SLOT ? PC_SLOT : Number(v); }
-    )));
-    box.append(field("枠パターン", selectInput(props.pattern, CAST_PATTERNS, v => {
-      props.pattern = v;
-      const size = CAST_PATTERN_SIZES[v];
-      if (size) {
-        [part.w, part.h] = size;
-        part.x = clampNumber(part.x, -part.w + 40, CANVAS_WIDTH - 40);
-        part.y = clampNumber(part.y, -part.h + 40, CANVAS_HEIGHT - 40);
-      }
-      if (v === "circle") props.imageShape = "circle";
-    })));
-    if (props.pattern !== "name-only") {
-      box.append(field("画像の形", selectInput(props.imageShape, IMAGE_SHAPES, v => { props.imageShape = v; })));
-    }
-    box.append(field("アクセント色", colorInput(props.accentColor, v => { props.accentColor = v; })));
-    const row = element("div", "act-editor__row3");
-    row.append(
-      field("名前表示", checkInput(props.showName, v => { props.showName = v; })),
-      field("二つ名表示", checkInput(props.showTitle, v => { props.showTitle = v; })),
-      field("スタイル表示", checkInput(props.showStyle, v => { props.showStyle = v; }))
-    );
-    box.append(row);
-    box.append(field("プレイヤー名表示", checkInput(props.showPlayer, v => { props.showPlayer = v; })));
-  }
-  if (part.type === "image") {
-    box.append(field("画像URL（アップロード基盤の公開URL）", textInput(props.imageUrl, v => { props.imageUrl = v.trim(); })));
-    const fileInput = element("input");
-    fileInput.type = "file";
-    fileInput.accept = "image/jpeg,image/png,image/webp";
-    fileInput.addEventListener("change", () => uploadImagePart(part, fileInput.files?.[0]));
-    box.append(field("画像アップロード（ログイン必須・1MB以下）", fileInput));
-    box.append(field("fit", selectInput(props.fit, [["cover", "cover"], ["contain", "contain"]], v => { props.fit = v; })));
-    box.append(field("角丸", numberInput(props.radius, 0, 80, v => { props.radius = v; })));
-  }
-  if (part.type === "decoration") {
-    box.append(field("形", selectInput(
-      props.shape, DECORATION_LABELS, v => { props.shape = v; }
-    )));
-  }
-  if (part.type === "shape") {
-    box.append(field("図形", selectInput(props.shape, SHAPE_KINDS, v => { props.shape = v; })));
-  }
-  if (part.type === "effect") {
-    box.append(field("演出", selectInput(props.kind, EFFECT_KINDS, v => { props.kind = v; })));
-    box.append(field("ループ演出", selectInput(props.loop, LOOP_KINDS, v => { props.loop = v; })));
-    box.append(field("ループ周期ms", numberInput(
-      props.loopDurationMs, 500, 20000, v => { props.loopDurationMs = v; }, 250
-    )));
-  }
-  if (part.type === "quote") {
-    box.append(field("話者（変数可）", variableArea(props.speaker, v => { props.speaker = v; })));
-  }
-  if ("color" in props) box.append(field("色", colorInput(props.color, v => { props.color = v; })));
-  if ("backgroundColor" in props) {
-    box.append(field("背景色", colorInput(props.backgroundColor, v => { props.backgroundColor = v; })));
-  }
-  if ("fontSize" in props) {
-    box.append(field("文字サイズ", numberInput(props.fontSize, 10, 160, v => { props.fontSize = v; })));
-  }
-  if ("fontWeight" in props) {
-    box.append(field("太さ", selectInput(
-      String(props.fontWeight),
-      [["400", "400"], ["700", "700"], ["800", "800"], ["900", "900"]],
-      v => { props.fontWeight = Number(v); }
-    )));
-  }
-  if ("align" in props) {
-    box.append(field("揃え", selectInput(
-      props.align, [["left", "左"], ["center", "中央"], ["right", "右"]], v => { props.align = v; }
-    )));
-  }
-  if ("lineHeight" in props) {
-    box.append(field("行間", numberInput(props.lineHeight, 1, 3, v => { props.lineHeight = v; }, 0.1)));
-  }
-  if ("opacity" in props) {
-    box.append(field("不透明度", numberInput(props.opacity, 0, 1, v => { props.opacity = v; }, 0.05)));
-  }
-  if ("thickness" in props) {
-    box.append(field("太さ", numberInput(props.thickness, 1, 40, v => { props.thickness = v; })));
-  }
-
-  if (TEXT_PART_TYPES.includes(part.type)) {
-    box.append(element("h3", "", "文字効果"));
-    box.append(field("縁取りの太さ", numberInput(
-      props.textStrokeWidth, 0, 12, v => { props.textStrokeWidth = v; }, 0.5
-    )));
-    box.append(field("縁取りの色", colorInput(props.textStrokeColor, v => {
-      props.textStrokeColor = v;
-    })));
-    const gradientRow = element("div", "act-editor__row");
-    gradientRow.append(
-      field("グラデーション文字", checkInput(props.gradientText, v => { props.gradientText = v; })),
-      field("斜体", checkInput(props.italic, v => { props.italic = v; }))
-    );
-    box.append(gradientRow);
-    box.append(field("グラデーション終了色", colorInput(props.gradientColor, v => {
-      props.gradientColor = v;
-    })));
-    box.append(field("書字方向", selectInput(props.writingMode, WRITING_MODES, v => {
-      props.writingMode = v;
-    })));
-    box.append(field("字間px", numberInput(
-      props.letterSpacing, -2, 60, v => { props.letterSpacing = v; }, 0.5
-    )));
-    box.append(field("1文字ずつ表示", checkInput(props.typewriter, v => { props.typewriter = v; })));
-    box.append(field("速度：1文字あたりms（小さいほど速い）", numberInput(
-      props.typeCharMs, 10, 500, v => { props.typeCharMs = v; }, 10
-    )));
-    box.append(field("文字アニメーション", selectInput(props.textAnim, TEXT_ANIM_KINDS, v => {
-      props.textAnim = v;
-    })));
-    box.append(field("文字アニメ速度：1文字あたりms", numberInput(
-      props.textAnimCharMs, 10, 500, v => { props.textAnimCharMs = v; }, 10
-    )));
-  }
-
-  box.append(element("h3", "", "枠・影・発光"));
-  box.append(field("枠スタイル", selectInput(props.frameStyle, FRAME_STYLES, v => { props.frameStyle = v; })));
-  box.append(field("枠の色", colorInput(props.frameColor, v => { props.frameColor = v; })));
-  box.append(field("影のぼかし（box-shadow）", numberInput(props.shadowBlur, 0, 60, v => { props.shadowBlur = v; })));
-  box.append(field("影の色", colorInput(props.shadowColor, v => { props.shadowColor = v; })));
-  if (["title", "text", "badge", "quote"].includes(part.type)) {
-    box.append(field("文字の発光（text-shadow）", numberInput(props.glow, 0, 40, v => { props.glow = v; })));
-  }
-  if (["title", "text", "badge", "quote", "cast"].includes(part.type)) {
-    box.append(field("変数が空なら非表示", checkInput(props.hideIfEmpty, v => { props.hideIfEmpty = v; })));
-  }
-
-  box.append(element("h3", "", "マスク・変形・合成"));
-  box.append(field("マスク／クリップ", selectInput(props.clip, CLIP_STYLES, v => {
-    props.clip = v;
-  })));
-  box.append(field("回転（度）", numberInput(props.rotation, -180, 180, v => {
-    props.rotation = v;
-  })));
-  const skewRow = element("div", "act-editor__row");
-  skewRow.append(
-    field("傾斜X（度）", numberInput(props.skewX, -45, 45, v => { props.skewX = v; })),
-    field("傾斜Y（度）", numberInput(props.skewY, -45, 45, v => { props.skewY = v; }))
-  );
-  box.append(skewRow);
-  box.append(field("ブレンドモード", selectInput(props.blendMode, BLEND_MODES, v => {
-    props.blendMode = v;
-  })));
-  box.append(field("ぼかし（filter）", numberInput(props.filterBlur, 0, 40, v => {
-    props.filterBlur = v;
-  }, 0.5)));
-  const filterRow = element("div", "act-editor__row");
-  filterRow.append(
-    field("明るさ", numberInput(props.brightness, 0, 3, v => { props.brightness = v; }, 0.05)),
-    field("彩度", numberInput(props.saturate, 0, 3, v => { props.saturate = v; }, 0.05))
-  );
-  box.append(filterRow);
-
-  box.append(element("h3", "", "出現アニメーション"));
-  box.append(field("種類", selectInput(
-    part.animation.kind, ANIMATION_KINDS.map(kind => [kind, kind]),
-    v => { part.animation.kind = v; }
-  )));
-  const animationRow = element("div", "act-editor__row");
-  animationRow.append(
-    field("遅延ms", numberInput(part.animation.delayMs, 0, 10000, v => { part.animation.delayMs = v; }, 50)),
-    field("時間ms", numberInput(part.animation.durationMs, 0, 5000, v => { part.animation.durationMs = v; }, 50))
-  );
-  box.append(animationRow);
-  box.append(field("イージング", selectInput(
-    part.animation.easing, ANIMATION_EASINGS.map(easing => [easing, easing]),
-    v => { part.animation.easing = v; }
-  )));
-
-  box.append(element("h3", "", "動き続けるアニメーション"));
-  box.append(field("種類", selectInput(part.motion.kind, MOTION_KINDS, v => {
-    part.motion.kind = v;
-  })));
-  box.append(field("振幅px（拡大縮小では強さ）", numberInput(
-    part.motion.amplitude, 0, 200, v => { part.motion.amplitude = v; }
-  )));
-  const motionRow = element("div", "act-editor__row");
-  motionRow.append(
-    field("周期ms", numberInput(part.motion.periodMs, 300, 30000, v => {
-      part.motion.periodMs = v;
-    }, 250)),
-    field("位相（度）", numberInput(part.motion.phaseDeg, -360, 360, v => {
-      part.motion.phaseDeg = v;
-    }, 15))
-  );
-  box.append(motionRow);
-
-  const ops = element("div", "act-editor__ops");
-  const opButton = (label, handler) => {
-    const button = element("button", "", label);
-    button.type = "button";
-    button.addEventListener("click", handler);
-    return button;
-  };
-  ops.append(
-    opButton("複製", duplicateSelected),
-    opButton("削除", deleteSelected),
-    opButton("前面へ", () => moveSelectedZ(1)),
-    opButton("背面へ", () => moveSelectedZ(-1))
-  );
-  box.append(ops);
 }
 
 // Image upload reuses the showcase manual-image base (public bucket
@@ -847,114 +387,9 @@ async function uploadImagePart(part, file) {
   }
 }
 
-// ---- Cast slots --------------------------------------------------------------
-
-function castSlotFromRow(row) {
-  const styles = [1, 2, 3]
-    .map(index => {
-      const name = String(row[`style_${index}`] || "").trim();
-      const mark = String(row[`style_${index}_mark`] || "").trim();
-      return name ? `${name}${mark}` : "";
-    })
-    .filter(Boolean)
-    .join(" / ");
-  return normalizeCastSlot({
-    publicId: row.public_id || "",
-    name: row.character_name || "",
-    title: row.handle || "",
-    player: row.player_name || "",
-    style: styles,
-    imageUrl: row.image_url || ""
-  });
-}
-
-async function loadPublicCasts() {
-  castFetchState = "loading";
-  renderCastStatus();
-  try {
-    const { data, error } = await supabase
-      .from("characters")
-      .select("public_id, player_name, character_name, handle, style_1, style_1_mark, style_2, style_2_mark, style_3, style_3_mark, image_url")
-      .eq("visibility", "public")
-      .order("updated_at", { ascending: false })
-      .limit(1000);
-    if (error) throw error;
-    publicCasts = (data || []).map(castSlotFromRow).filter(Boolean);
-    castFetchState = "ready";
-  } catch (error) {
-    console.warn("公開キャストの取得に失敗しました。", error);
-    publicCasts = [];
-    castFetchState = "failed";
-  }
-  renderCastStatus();
-  renderCastSlots();
-}
-
-function renderCastStatus() {
-  const node = $("act-cast-status");
-  if (castFetchState === "loading") {
-    node.textContent = "公開キャストを読み込み中…（それまではサンプル／手入力で編集できます）";
-  } else if (castFetchState === "ready") {
-    node.textContent = `公開キャスト ${publicCasts.length}件を取得しました。右の「キャスト枠の割り当て」からCAST1〜6へ割り当てられます。`;
-  } else {
-    node.textContent = "公開キャストを取得できませんでした。サンプル／手入力で編集できます（再取得ボタンで再試行）。";
-  }
-}
-
-function renderCastSlots() {
-  const box = $("act-cast-slots");
-  box.replaceChildren();
-  for (let index = 0; index < MAX_CAST_SLOTS; index += 1) {
-    const cast = state.casts[index];
-    const wrap = element("div", "act-editor__slot");
-    wrap.append(element(
-      "label", "",
-      `CAST${index + 1}${cast ? `：${cast.name}` : "（未登録）"}`
-    ));
-    const select = element("select");
-    const emptyOption = element("option", "", "未割り当て");
-    emptyOption.value = "";
-    select.append(emptyOption);
-    publicCasts.forEach((candidate, candidateIndex) => {
-      const option = element(
-        "option", "",
-        `${candidate.name}${candidate.title ? `（${candidate.title}）` : ""}`
-      );
-      option.value = String(candidateIndex);
-      if (cast?.publicId && candidate.publicId === cast.publicId) option.selected = true;
-      select.append(option);
-    });
-    select.disabled = castFetchState !== "ready";
-    select.addEventListener("change", () => commit(() => {
-      state.casts[index] = select.value === ""
-        ? null
-        : { ...publicCasts[Number(select.value)] };
-    }));
-    wrap.append(select);
-
-    const details = element("details");
-    details.append(element("summary", "", "手入力で編集"));
-    const manualField = (label, key) => field(label, textInput(cast?.[key] || "", value => {
-      const current = state.casts[index] || {
-        publicId: "", name: "", title: "", player: "", style: "", imageUrl: ""
-      };
-      state.casts[index] = normalizeCastSlot({ ...current, publicId: "", [key]: value });
-    }));
-    details.append(
-      manualField("名前", "name"),
-      manualField("二つ名", "title"),
-      manualField("プレイヤー", "player"),
-      manualField("スタイル", "style"),
-      manualField("画像URL", "imageUrl")
-    );
-    wrap.append(details);
-    box.append(wrap);
-  }
-}
-
 // ---- Part operations ---------------------------------------------------------
 
-function addPart(type) {
+function addPart(type, kind) {
   if (!isCustom()) return;
   const check = canAddPart(layout(), type);
   if (!check.ok) {
@@ -963,7 +398,12 @@ function addPart(type) {
   }
   pushHistory();
   const offset = 80 + parts().length * 24;
-  const part = createPart(type, { x: offset, y: offset });
+  const part = createPart(type, { x: offset, y: offset, props: kind ? { kind } : {} });
+  // the list of casts is a wide band
+  if (kind === "cast-lineup") Object.assign(part, { x: 60, y: 200, w: 1160, h: 440 });
+  if (kind === "boot-log") Object.assign(part, { x: 140, y: 90, w: 1000, h: 540 });
+  // "the current PC" only exists in the handout-assign frame
+  if (kind === "assign-reveal" && currentFrame !== "handout-assign") part.props.slot = 1;
   if (type === "cast") {
     const used = new Set(parts().filter(item => item.type === "cast").map(item => item.props.slot));
     const free = [1, 2, 3, 4, 5, 6].find(slot => !used.has(slot));
@@ -1057,7 +497,7 @@ $("act-stage").addEventListener("pointermove", event => {
     drag.part.y = clampNumber(snap(drag.originY + dy), -drag.part.h + 40, CANVAS_HEIGHT - 40);
   }
   renderStage();
-  renderProps();
+  propsPanel.render();
 });
 
 $("act-stage").addEventListener("pointerup", () => {
@@ -1071,6 +511,7 @@ $("act-stage").addEventListener("pointerup", () => {
 });
 
 document.addEventListener("keydown", event => {
+  if (event.target.closest?.("dialog")) return;
   const tag = (event.target.tagName || "").toLowerCase();
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
     if (tag === "input" || tag === "textarea" || tag === "select") return;
@@ -1108,6 +549,31 @@ document.addEventListener("keydown", event => {
   }
 });
 
+const fields = createFields({
+  commit,
+  palette,
+  variables: () => {
+    if (EMBED) return FRAME_VARIABLES[currentFrame];
+    return currentFrame === "handout-assign"
+      ? [...VARIABLES, ...FRAME_VARIABLES[currentFrame].filter(name => name.startsWith("{{pc."))]
+      : VARIABLES;
+  },
+  context: () => context()
+});
+const castAssignment = createCastAssignment({ casts: () => state.casts, commit, fields });
+const propsPanel = createPropsPanel({
+  fields,
+  embed: EMBED,
+  commit,
+  isCustom,
+  currentFrame: () => currentFrame,
+  layout,
+  selectedPart,
+  casts: () => state.casts,
+  uploadImagePart,
+  operations: [["複製", duplicateSelected], ["削除", deleteSelected], ["前面へ", () => moveSelectedZ(1)], ["背面へ", () => moveSelectedZ(-1)]]
+});
+
 function playPreview() {
   if (!isCustom()) {
     message("プレビューはカスタムモードで再生できます。", "warn");
@@ -1117,7 +583,18 @@ function playPreview() {
   renderLayout(stage, layout(), context(), { mode: "preview" });
   fitStage();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  playLayoutPreview(stage, layout(), context(), { reducedMotion });
+  const current = layout();
+  const values = context();
+  if (current.parts.some(part => part.visible && partPhase(part) === 2)) {
+    // the button of the showcase is replaced by a short wait
+    playLayoutPreview(stage, current, values, { reducedMotion, phase: 1 });
+    const world = stage.firstElementChild;
+    setTimeout(() => {
+      if (stage.firstElementChild === world) playLayoutPreview(stage, current, values, { reducedMotion, phase: 2 });
+    }, animationLength(current, values, 1) + 1200);
+  } else {
+    playLayoutPreview(stage, current, values, { reducedMotion });
+  }
   message(`プレビュー再生中（${SCENE_FRAME_LABELS[currentFrame] || currentFrame}）`);
 }
 
@@ -1138,19 +615,43 @@ function importJsonText(text) {
 
 // ---- Render and wiring ---------------------------------------------------------
 
+function syncFrameTools() {
+  const handout = isCustom() && currentFrame === "handout-assign";
+  $("act-phase-view").closest("label").hidden = !handout;
+  const templates = isCustom() ? TEMPLATES[currentFrame] || [] : [];
+  const select = $("act-template");
+  select.hidden = !templates.length;
+  select.replaceChildren(...[["", "ひな形から始める…"], ...templates.map(item => [item.id, item.label])].map(([value, label]) => {
+    const option = element("option", "", label);
+    option.value = value;
+    return option;
+  }));
+}
+
 function render() {
+  syncFrameTools();
   renderTabs();
   renderPalette();
   renderStage();
   renderLayers();
-  renderProps();
-  renderCastSlots();
+  propsPanel.render();
+  castAssignment.renderCastSlots();
   syncUndoButtons();
   const titleInput = $("act-title");
   if (document.activeElement !== titleInput) titleInput.value = state.act.title;
   autosave();
 }
 
+$("act-phase-view").addEventListener("change", renderStage);
+$("act-template").addEventListener("change", event => {
+  const template = (TEMPLATES[currentFrame] || []).find(item => item.id === event.target.value);
+  if (!template) return;
+  commit(() => {
+    section().layout = template.build();
+    selectedId = null;
+  });
+  message("ひな形を読み込みました。「戻す」で元に戻せます。");
+});
 $("act-undo").addEventListener("click", undo);
 $("act-redo").addEventListener("click", redo);
 $("act-play").addEventListener("click", playPreview);
@@ -1158,12 +659,18 @@ $("act-grid").addEventListener("change", renderStage);
 $("act-title").addEventListener("change", event => {
   commit(() => { state.act.title = event.target.value; });
 });
-$("act-cast-reload").addEventListener("click", loadPublicCasts);
+$("act-cast-reload").addEventListener("click", castAssignment.loadPublicCasts);
+$("act-casts-open").addEventListener("click", () => $("act-cast-dialog").showModal());
+$("act-cast-close").addEventListener("click", () => $("act-cast-dialog").close());
 $("act-export").addEventListener("click", () => {
   $("act-json").value = serializeState(state);
+  $("act-json-box").open = true;
   message("JSONを書き出しました。");
 });
-$("act-import").addEventListener("click", () => importJsonText($("act-json").value));
+$("act-import").addEventListener("click", () => {
+  $("act-json-box").open = true;
+  importJsonText($("act-json").value);
+});
 function downloadJson(json, name) {
   const anchor = document.createElement("a");
   anchor.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
@@ -1183,7 +690,7 @@ window.addEventListener("resize", fitStage);
 function openEmbedded({ frame, layout: opened, error, model }) {
   if (!SCENE_FRAMES.includes(frame)) return;
   embedModel = model || { casts: [] };
-  backgroundMemory.clear();
+  propsPanel.resetBackgroundMemory();
   state = createDefaultState();
   const casts = createVariableContext(embedModel, { frame }).casts;
   state.casts = casts;
@@ -1232,5 +739,5 @@ if (EMBED) {
   toParent({ type: "act-editor:ready" });
 } else {
   render();
-  loadPublicCasts();
+  castAssignment.loadPublicCasts();
 }

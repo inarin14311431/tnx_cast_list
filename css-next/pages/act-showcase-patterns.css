@@ -971,13 +971,311 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   50% { transform: scale(1.04); opacity: calc(var(--act-loop-opacity, 1) * 0.82); }
 }
 
+.act-loop--sheen {
+  overflow: hidden;
+}
+
+.act-loop--sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--act-text) 35%, transparent) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: act-loop-sheen var(--act-loop-duration, 4000ms) ease-in-out infinite;
+}
+
+@keyframes act-loop-sheen {
+  0% { transform: translateX(-100%); }
+  55%, 100% { transform: translateX(100%); }
+}
+
+/* the caret takes no width, so the lines do not move */
+.act-text--cursor .act-text__content:not(:has(.act-text__typed))::after,
+.act-text--cursor .act-text__content .act-text__typed::after {
+  content: "▌";
+  position: absolute;
+  animation: act-cursor-blink 0.9s steps(1) infinite;
+}
+
+@keyframes act-cursor-blink {
+  50% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .act-loop--sheen::after,
+  .act-text--cursor .act-text__content::after,
   .act-loop--scan-flow::after,
   .act-loop--sparkle-drift,
   .act-loop--neon-flicker,
   .act-loop--pulse {
     animation: none;
   }
+}
+
+/* ---- Block: assign-reveal (searching, match found, name, style cards); sized from its own box ---- */
+
+.act-part__body--block {
+  container-type: size;
+}
+
+.act-assign {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: 3cqh;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+}
+
+.act-assign__ring {
+  display: grid;
+  justify-items: center;
+  gap: 2cqh;
+}
+
+.act-assign__portrait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(70cqw, 46cqh);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  font-size: 14cqmin;
+  transition: opacity 0.4s;
+}
+
+.act-assign__portrait .act-cast__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.act-assign__state,
+.act-assign__micro {
+  margin: 0;
+  font-size: clamp(11px, 3.4cqmin, 20px);
+  letter-spacing: 0.18em;
+}
+
+.act-assign__who {
+  color: var(--act-text);
+  transition: opacity 0.4s;
+}
+
+.act-assign__handle,
+.act-assign__player {
+  margin: 0;
+  font-size: clamp(12px, 4cqmin, 24px);
+}
+
+.act-assign__name {
+  margin: 0;
+  font-size: clamp(16px, 7cqmin, 48px);
+  line-height: 1.3;
+}
+
+.act-assign__cards {
+  display: flex;
+  justify-content: center;
+  gap: 2cqw;
+  width: 100%;
+}
+
+.act-assign__card {
+  flex: 0 1 30cqw;
+  height: max(56px, 13cqh);
+  perspective: 800px;
+}
+
+.act-assign__card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s calc(var(--act-card-index) * 0.25s);
+}
+
+.act-assign__cards.is-flipped .act-assign__card-inner {
+  transform: rotateY(180deg);
+}
+
+.act-assign__card-back,
+.act-assign__card-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  background: var(--act-surface);
+  backface-visibility: hidden;
+}
+
+.act-assign__card-back {
+  background: repeating-linear-gradient(45deg, var(--act-surface) 0 8px, color-mix(in srgb, currentColor 30%, var(--act-surface)) 8px 10px);
+}
+
+.act-assign__card-front {
+  color: var(--act-text);
+  font-size: clamp(12px, 4cqmin, 24px);
+  font-weight: 800;
+  transform: rotateY(180deg);
+}
+
+.act-assign[data-step="searching"] .act-assign__portrait {
+  opacity: 0.15;
+}
+
+.act-assign[data-step="searching"] .act-assign__who,
+.act-assign[data-step="found"] .act-assign__who {
+  opacity: 0;
+}
+
+/* a wide box: portrait on the left, name and cards beside it */
+@container (min-aspect-ratio: 13 / 10) {
+  .act-assign {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 4cqw;
+  }
+
+  .act-assign__ring {
+    grid-row: 1 / -1;
+    align-self: center;
+  }
+
+  .act-assign__portrait {
+    width: min(42cqw, 76cqh);
+  }
+
+  .act-assign__who,
+  .act-assign__cards {
+    align-self: center;
+  }
+}
+
+/* ---- Block: cast-lineup (every assigned cast; columns and rows come from the box) ---- */
+
+.act-lineup {
+  --act-lineup-gap: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: var(--act-lineup-gap);
+  width: 100%;
+  height: 100%;
+}
+
+.act-lineup__item {
+  container-type: size;
+  flex: 0 0 calc((100% - (var(--act-lineup-columns) - 1) * var(--act-lineup-gap)) / var(--act-lineup-columns));
+  height: calc((100% - (var(--act-lineup-rows) - 1) * var(--act-lineup-gap)) / var(--act-lineup-rows));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2cqh;
+  text-align: center;
+}
+
+.act-lineup__portrait {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  font-size: 16cqmin;
+}
+
+.act-lineup__portrait .act-cast__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.act-lineup--card .act-lineup__item {
+  padding: 8px;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: var(--act-surface);
+}
+
+.act-lineup--circle .act-lineup__portrait {
+  flex: 0 0 auto;
+  width: min(88cqw, 62cqh);
+  aspect-ratio: 1;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+}
+
+.act-lineup--circle .act-lineup__item {
+  justify-content: flex-start;
+}
+
+.act-lineup__who {
+  width: 100%;
+  color: var(--act-text);
+  overflow-wrap: anywhere;
+}
+
+.act-lineup__handle,
+.act-lineup__style,
+.act-lineup__player {
+  margin: 0;
+  font-size: clamp(11px, 6cqw, 20px);
+}
+
+.act-lineup__name {
+  margin: 0;
+  font-size: clamp(13px, 9cqw, 32px);
+  line-height: 1.3;
+}
+
+/* ---- Block: boot-log (lines typed in turn over a filling bar) ---- */
+
+.act-boot {
+  display: flex;
+  flex-direction: column;
+  gap: 3cqh;
+  width: 100%;
+  height: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: clamp(11px, 4.4cqmin, 26px);
+}
+
+.act-boot__log {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.act-boot__line {
+  margin: 0 0 0.3em;
+  overflow-wrap: anywhere;
+}
+
+.act-boot__line::before {
+  content: "> ";
+}
+
+.act-boot__bar {
+  height: 10px;
+  border: 1px solid currentColor;
+}
+
+.act-boot__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* ---- Playback on the showcase page: one 1280x720 canvas scaled into its box ---- */

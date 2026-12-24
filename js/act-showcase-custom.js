@@ -3,9 +3,9 @@
 // before the page draws anything: such a frame is turned back into pattern "a".
 import {
   CANVAS_HEIGHT, CANVAS_WIDTH, cameraIsStill, createVariableContext, normalizeCamera,
-  normalizeTransition, resolveCustomScene, textAnimDurationMs
-} from "./act-layout-core.js?v=138d70ee";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=e09f7904";
+  blockDurationMs, normalizeTransition, partIsEmpty, partPhase, resolveCustomScene, textAnimDurationMs
+} from "./act-layout-core.js?v=348572c6";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aa33f266";
 import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
 import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
 
@@ -24,18 +24,20 @@ export function resolveCustomComposition(data, scenes) {
 
 // How long the entrance animations of a layout take, in ms. Continuous part
 // motion loops forever and does not count; the camera move and the entering
-// transition do, so a scene is not cut while they are still playing.
-export function animationLength(layout, context) {
+// transition do, so a scene is not cut while they are still playing. phase: only the parts of that step (the camera and
+// the transition belong to the first).
+export function animationLength(layout, context, phase) {
   const camera = normalizeCamera(layout.canvas.camera);
   const transition = normalizeTransition(layout.canvas.transition);
   return Math.max(
     0,
-    cameraIsStill(camera) ? 0 : camera.delayMs + camera.durationMs,
-    transition.kind === "none" ? 0 : transition.durationMs,
-    ...layout.parts.filter(part => part.visible).map(part => {
+    phase === 2 || cameraIsStill(camera) ? 0 : camera.delayMs + camera.durationMs,
+    phase === 2 || transition.kind === "none" ? 0 : transition.durationMs,
+    ...layout.parts.filter(part => part.visible && (!phase || partPhase(part) === phase)).map(part => {
       const entrance = part.animation.kind === "none" ? 0 : part.animation.delayMs + part.animation.durationMs;
       const typing = textAnimDurationMs(part, context);
-      return typing ? Math.max(entrance, part.animation.delayMs + typing) : entrance;
+      const own = Math.max(typing, blockDurationMs(part, context));
+      return own ? Math.max(entrance, part.animation.delayMs + own) : entrance;
     })
   );
 }
@@ -64,9 +66,13 @@ function createView(layout, context, className) {
   }).observe(view);
   const play = ({ reducedMotion = false } = {}) => {
     canvas.style.visibility = "";
-    playLayoutPreview(canvas, layout, context, { reducedMotion });
+    playLayoutPreview(canvas, layout, context, { reducedMotion, phase: 1 });
   };
-  return { view, play, duration: animationLength(layout, context) };
+  const playSecond = ({ reducedMotion = false } = {}) => playLayoutPreview(canvas, layout, context, { reducedMotion, phase: 2 });
+  // a second step that would show nothing (every part of it is empty and hidden) needs no button
+  const hasSecondPhase = layout.parts.some(part => part.visible && partPhase(part) === 2
+    && !(part.props.hideIfEmpty && partIsEmpty(part, context)));
+  return { view, play, playSecond, hasSecondPhase, duration: animationLength(layout, context, 1) };
 }
 
 // For a showcase with custom frames: { composition, createView(frame, model, { pcIndex, className }) }.
