@@ -51,7 +51,7 @@ import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=9c58ee
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
 import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=93db9150";
 import { supabase } from "./supabase-client.js";
-import { TEMPLATES } from "./act-layout-templates.js?v=9a2ea223";
+import { TEMPLATES } from "./act-layout-templates.js?v=20c826ec";
 import { animationLength } from "./act-showcase-custom.js?v=88345802";
 import { createCastAssignment } from "./act-editor-casts.js?v=bb2758e0";
 import { createFields, element } from "./act-editor-fields.js?v=20ebc335";
