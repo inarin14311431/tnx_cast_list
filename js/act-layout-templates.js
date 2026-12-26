@@ -21,10 +21,11 @@ const serif = (x, y, w, h, text, fontSize, props = {}, more = {}) =>
   part("text", x, y, w, h, { text, fontSize, color: IVORY, align: "center", font: "serif", ...props }, more);
 const rect = (x, y, w, h, color, more) => part("shape", x, y, w, h, { shape: "rectangle", color, opacity: 1 }, more);
 const vignette = () => effect(0, 0, 1280, 720, "vignette", { color: BLACK, opacity: 0.9 });
-const cinema = parts => {
+// the loading frame moves on when the camera stops, so its push is as short as its parts
+const cinema = (parts, cameraMs = 9000) => {
   const layout = createLayout([...parts, rect(0, 0, 1280, 82, BLACK), rect(0, 638, 1280, 82, BLACK)]);
   layout.canvas.background = { kind: "gradient", from: "#07090f", to: "#1d1420", angle: 160 };
-  layout.canvas.camera = { ...layout.canvas.camera, scaleEnd: 1.05, durationMs: 9000 };
+  layout.canvas.camera = { ...layout.canvas.camera, toScale: 1.05, durationMs: cameraMs };
   layout.canvas.transition = { kind: "fade-black", durationMs: 700, color: BLACK };
   return layout;
 };
@@ -55,7 +56,7 @@ export const TEMPLATES = Object.freeze({
         serif(240, 290, 800, 34, "TOKYO N◎VA", 22, { color: DIM, letterSpacing: 16 }, fade(200)),
         rect(540, 358, 200, 1, GOLD, fade(700)),
         serif(240, 388, 800, 34, "{{act.title}}", 20, { color: IVORY, letterSpacing: 8 }, fade(1100))
-      ])
+      ], 2500)
     }
   ],
   title: [
